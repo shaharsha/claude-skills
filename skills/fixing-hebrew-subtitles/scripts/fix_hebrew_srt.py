@@ -75,7 +75,7 @@ def detect_order(cues):
     for _, _, body in cues:
         for l in body:
             core = split_line(l)[1]
-            if not HEB.search(core):
+            if not HEB.search(core) or LAT.search(core):  # mixed lines keep end punctuation even in visual files
                 continue
             # "..." and "-" can legitimately start a logical line, so count only . , ? ! here
             if re.match(r"^[.,?!]", core) and not core.startswith("..."):
@@ -105,6 +105,46 @@ def flip(l):
     # the edge runs trade places; brackets mirror because they were typed for left-to-right display
     return (pre + trail.replace(" ", "")[::-1].translate(MIRROR) + mid
             + lead.replace(" ", "")[::-1].translate(MIRROR) + post)
+
+
+LAT = re.compile("[A-Za-z]")
+
+
+def reorder_mixed(l):
+    """A visual-order line that mixes Hebrew with Latin words ("AZT מאיפה השגת?") has its Hebrew and Latin
+    parts in reverse order. Reverse the parts, keep a leading dash/quote at the start and the trailing
+    punctuation at the end; a Latin part's trailing hyphen becomes a leading one glued to the Hebrew
+    prefix before it ("AZT-לא, ה." -> "לא, ה-AZT ..."). Right for ~95% of such lines; always flagged."""
+    if re.match(r"^[.,?!]", split_line(l)[1].lstrip("\u200e\u200f")) and not split_line(l)[1].startswith("..."):
+        l = flip(l)  # visual-style leading sentence punctuation: move it to the end first
+    pre, core, post = split_line(l)
+    lead = re.match(r"^[\s\u200e\u200f\-\"']*", core).group()
+    rest = core[len(lead):]
+    trail = re.search(r"[\s.,?!:;…\"']*$", rest).group()
+    mid = rest[:len(rest) - len(trail)] if trail else rest
+    pieces = []  # (class, text, glued_to_previous)
+    for wi, word in enumerate(mid.split(" ")):
+        for pi, part in enumerate(re.findall(r"[A-Za-z][A-Za-z0-9'.]*(?:-[A-Za-z0-9'.]+)*-?|[^A-Za-z]+", word)):
+            cls = "L" if LAT.match(part) else ("H" if HEB.search(part) else None)
+            pieces.append([cls, part, pi > 0])
+    for i, pc in enumerate(pieces):  # numbers and symbols join the part before them
+        if pc[0] is None:
+            pc[0] = pieces[i - 1][0] if i else next((q[0] for q in pieces if q[0]), "H")
+    runs = []
+    for cls, text, glued in pieces:
+        if runs and runs[-1][0] == cls:
+            runs[-1][1] += ("" if glued else " ") + text
+        else:
+            runs.append([cls, text])
+    if len(runs) < 2:
+        return l
+    out = ""
+    for cls, text in reversed(runs):
+        if cls == "L" and text.endswith("-"):
+            out += "-" + text[:-1]  # "AZT-" after a Hebrew prefix reads "ה-AZT"
+        else:
+            out += (" " if out else "") + text
+    return pre + lead + out + trail + post
 
 
 def wrap(l):
@@ -143,7 +183,18 @@ def main():
         odd = [(i, l) for i, (_, _, body) in enumerate(cues, 1) for l in body
                if HEB.search(l) and re.search(r"[.,?!…]$", split_line(l)[1]) and not leading_pun(split_line(l)[1])]
     kept = [c for i, c in enumerate(cues, 1) if i not in set(a.drop_cue)]
-    fixed = [[s + a.shift, e + a.shift, [flip(l) if order == "visual" else l for l in body]] for s, e, body in kept]
+    reordered = set()
+    fixed = []
+    for n, (s_, e_, body) in enumerate(kept, 1):
+        new = []
+        for l in body:
+            core = split_line(l)[1]
+            if order == "visual" and HEB.search(core) and LAT.search(core):
+                new.append(reorder_mixed(l))
+                reordered.add(n)
+            else:
+                new.append(flip(l) if order == "visual" else l)
+        fixed.append([s_ + a.shift, e_ + a.shift, new])
     if fixed and fixed[0][0] < 0:
         print(f"warning: the shift pushes {sum(1 for c in fixed if c[0] < 0)} cue(s) before 0:00; they are clamped")
 
@@ -189,6 +240,8 @@ def main():
         if order == "visual" and any(not HEB.search(plain(l)) and re.search(r"\d", plain(l))
                                      and re.search(r"^[.,?!…-]|[.,?!…-]$", split_line(plain(l))[1]) for l in body):
             why.append("number-only line, direction unsure")
+        if i in reordered:
+            why.append("Hebrew and Latin parts reordered: check the word order")
         if order == "visual" and MULTI_NUM.search(txt):
             why.append("multi-part number (score, phone, date, time): parts may be in reverse order")
         if why:
