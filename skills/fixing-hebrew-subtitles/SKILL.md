@@ -50,9 +50,11 @@ Python 3.10+ standard library. Checking against a video needs `ffmpeg` and `ffsu
      can reverse some and not others. With no frame to look at, use what you know (real dates) and say so.
      Reverse the groups by hand; leave single numbers alone.
    - Lines mixing Hebrew with Latin words (AZT, HIV, a name) are reordered: in visual files their Hebrew
-     and Latin parts come in reverse order ("AZT מאיפה השגת?" becomes "מאיפה השגת AZT?", "AZT-לא, ה."
-     becomes "לא, ה-AZT ..."). About 1 in 20 was already in normal order or needs words moved by hand
-     ("תמיד יהיה לך HIV," was already right); every reordered line is listed, so read each.
+     and Latin parts come in reverse order, besides the usual edge punctuation (raw `?AZT מאיפה השגת`
+     becomes `מאיפה השגת AZT?`; raw `.זה מה שעוזר לי AZT-לא, ה` becomes `לא, ה-AZT זה מה שעוזר לי.`).
+     About 1 in 20 was already in normal order or needs words moved by hand, often around numbers
+     (`תמיד יהיה לך HIV,` was already right); every reordered line is listed, so read each. Copy
+     examples from the file's bytes, not from a chat or terminal: right-to-left display flips them.
    - A line of only numbers is flipped like the rest, but some were typed in normal order (numbers show
      the same on old players). Read it in context: a number dictated and cut off ends with "...".
    - Lines that already ended with punctuation in a visual-order file were probably typed in normal order.

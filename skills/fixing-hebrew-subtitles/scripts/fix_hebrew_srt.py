@@ -115,8 +115,7 @@ def reorder_mixed(l):
     parts in reverse order. Reverse the parts, keep a leading dash/quote at the start and the trailing
     punctuation at the end; a Latin part's trailing hyphen becomes a leading one glued to the Hebrew
     prefix before it ("AZT-לא, ה." -> "לא, ה-AZT ..."). Right for ~95% of such lines; always flagged."""
-    if re.match(r"^[.,?!]", split_line(l)[1].lstrip("\u200e\u200f")) and not split_line(l)[1].startswith("..."):
-        l = flip(l)  # visual-style leading sentence punctuation: move it to the end first
+    l = flip(l)  # first the usual visual fix of the line's edges: punctuation, quotes, dialogue dash
     pre, core, post = split_line(l)
     lead = re.match(r"^[\s\u200e\u200f\-\"']*", core).group()
     rest = core[len(lead):]
@@ -140,8 +139,10 @@ def reorder_mixed(l):
         return l
     out = ""
     for cls, text in reversed(runs):
-        if cls == "L" and text.endswith("-"):
-            out += "-" + text[:-1]  # "AZT-" after a Hebrew prefix reads "ה-AZT"
+        if cls == "L" and text.endswith("-") and re.search(r"(^|\s)[הבלמשוכ]$", out):
+            out += "-" + text[:-1]  # "AZT-" after a one-letter prefix reads "ה-AZT"
+        elif cls == "L" and text.endswith("-"):
+            out += (" " if out else "") + text[:-1]  # after a whole word the hyphen was a word gap
         else:
             out += (" " if out else "") + text
     return pre + lead + out + trail + post
