@@ -2,7 +2,8 @@
 """Make a Hebrew .srt display correctly in Kodi, VLC, Plex and TV players, without touching its words or
 (unless asked) its timing. Works on a subtitle from any source.
 
-  python3 -I fix_hebrew_srt.py in.srt "Movie (2013).heb.srt" [--shift 5.04] [--order auto|visual|logical]
+  python3 -I fix_hebrew_srt.py in.srt "Movie (2013).heb.srt" [--scale F | --fps 24:23.976] [--shift 5.04]
+                                 [--order auto|visual|logical]
                                  [--drop-cue N ...]
 
 What it does, in order:
@@ -11,15 +12,16 @@ What it does, in order:
      it looked right on players without RTL support (".טקסט", "...הפכפכים", "טקסט-"). A player with
      proper RTL support (Kodi, VLC, Plex) shows that reversed. --order auto (default) detects it; the fix swaps each line's leading and trailing
      punctuation runs. A file that is already logical is left alone.
-  3. Shifts every cue by --shift seconds (positive = later), if given. Get the number from sync_check.py.
+  3. Stretches every time by --scale (or --fps FROM:TO) for a frame-rate mismatch, then shifts every cue
+     by --shift seconds (positive = later). sync_check.py prints both values.
   4. Drops cues by number (--drop-cue), e.g. a release-info header cue ("BluRay ... FPS ... אורך").
   5. Writes UTF-8 with BOM, each Hebrew line wrapped in RLE (U+202B) ... PDF (U+202C), after leading tags.
      Players can misdetect Hebrew without the BOM (cp1255 shows as gibberish); without the marks, lines ending in numbers, English or
      punctuation render in the wrong order.
   6. Verifies: same cue count (minus drops), text with marks stripped equals the fixed text, no Hebrew
      line starts with sentence punctuation. Then prints cues a person should read: unbalanced brackets, a
-     Hebrew line starting with a digit or Latin letter, multi-part numbers (scores "1-2", phone numbers,
-     dates, times) in a visual-order file, and likely release-info cues near the start or end.
+     Hebrew line starting with a digit or Latin letter, multi-part numbers (scores "1-2", ranges, phone
+     numbers) in a visual-order file, and likely release-info cues near the start or end.
 """
 import argparse
 import re
@@ -91,7 +93,7 @@ def rtl_line(core):
     return bool(HEB.search(core) or (re.search(r"\d", core) and not re.search("[A-Za-z]", core)))
 
 
-MULTI_NUM = re.compile(r"\d+\s*[-/:]\s*\d+")
+MULTI_NUM = re.compile(r"\d+\s*[-/]\s*\d+")  # scores, ranges, phone groups; times (5:45) keep their order
 
 
 def flip(l):
@@ -163,9 +165,17 @@ def main():
     ap.add_argument("src")
     ap.add_argument("out")
     ap.add_argument("--shift", type=float, default=0.0, help="seconds to add to every cue (negative = earlier)")
+    ap.add_argument("--scale", type=float, default=1.0,
+                    help="multiply every time by this first (frame-rate fix; sync_check.py prints the value)")
+    ap.add_argument("--fps", help="FROM:TO, the subtitle's frame rate and the video's, e.g. 24:23.976; "
+                                  "same as --scale FROM/TO")
     ap.add_argument("--order", choices=("auto", "visual", "logical"), default="auto")
     ap.add_argument("--drop-cue", type=int, action="append", default=[], help="1-based cue number in the source")
     a = ap.parse_args()
+    if a.fps:
+        named = {"23.976": 24000 / 1001, "29.97": 30000 / 1001}
+        f, t = (named.get(x, None) or float(x) for x in a.fps.split(":"))
+        a.scale = f / t
 
     text, enc = decode(open(a.src, "rb").read())
     cues = parse(text)
@@ -195,7 +205,7 @@ def main():
                 reordered.add(n)
             else:
                 new.append(flip(l) if order == "visual" else l)
-        fixed.append([s_ + a.shift, e_ + a.shift, new])
+        fixed.append([s_ * a.scale + a.shift, e_ * a.scale + a.shift, new])
     if fixed and fixed[0][0] < 0:
         print(f"warning: the shift pushes {sum(1 for c in fixed if c[0] < 0)} cue(s) before 0:00; they are clamped")
 
@@ -221,6 +231,7 @@ def main():
         problems.append(f"{len(bad_start)} Hebrew line(s) still start with punctuation, e.g. cue {bad_start[0][0]}: "
                         f"{bad_start[0][1]}  (wrong --order?)")
     print(f"wrote {a.out}: {len(fixed)} cues, UTF-8 BOM, RLE/PDF marks"
+          f"{', stretched x%.6f' % a.scale if a.scale != 1.0 else ''}"
           f"{', shifted %+.3f s' % a.shift if a.shift else ''}"
           f"{', dropped cue(s) ' + ','.join(map(str, a.drop_cue)) if a.drop_cue else ''}")
     print("verify: " + ("OK" if not problems else "PROBLEMS: " + "; ".join(problems)))
@@ -244,7 +255,7 @@ def main():
         if i in reordered:
             why.append("Hebrew and Latin parts reordered: check the word order")
         if order == "visual" and MULTI_NUM.search(txt):
-            why.append("multi-part number (score, phone, date, time): parts may be in reverse order")
+            why.append("multi-part number (score, range, phone): parts may be in reverse order")
         if why:
             suspects.append((i, ", ".join(why), " / ".join(body)))
     if suspects:
