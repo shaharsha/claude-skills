@@ -21,6 +21,8 @@ For each subtitle:
 Verdict per file:
   "fits as-is"            |offset| < 0.3 s and every quarter within 0.5 s
   "fits with shift"       one constant offset fixes it; pass it to fix_hebrew_srt.py --shift
+  "fits with stretch + shift"  a frame-rate mismatch (e.g. 24 vs 23.976 fps): one constant stretch plus a
+                          shift fixes it, re-checked quarter by quarter; it prints the --scale and --shift
   "drifts / cut differs"  quarters disagree: different cut or frame rate; a constant shift is not enough
 
 The video's audio is extracted once to $HEBREW_SUBS_CACHE (default /tmp/hebrew-subs-sync)/<id>.wav (mono 16 kHz, first audio track), so
@@ -155,10 +157,17 @@ def reference_mode(ref_path, cands):
         if not cues:
             print(f"{name}: no cues\n")
             continue
-        R, C = _signal(ref), _signal(cues)
-        lag, v = _best_lag(R, C, -1200, 1200)
+        R = _signal(ref)
+        fits = []  # (overlap, stretch, lag): no stretch, and every standard frame-rate ratio
+        for f in [1.0] + sorted({fa / fb for x, fa in FPS.items() for y, fb in FPS.items() if x != y}):
+            C = _signal([(s * f, e * f, t) for s, e, t in cues])
+            lag, v = _best_lag(R, C, -1200, 1200)
+            fits.append((v / max(1, min(R.bit_count(), C.bit_count())), f, lag))
+        plain = fits[0]
+        best = max(fits)
+        overlap, stretch, lag = best if best[0] > plain[0] + 0.02 else plain  # stretch only if clearly better
         off = lag / 10
-        overlap = v / max(1, min(R.bit_count(), C.bit_count()))
+        cues = [(s * stretch, e * stretch, t) for s, e, t in cues]
         res = []
         for q in range(4):
             a, b = end * q / 4, end * (q + 1) / 4
@@ -174,13 +183,39 @@ def reference_mode(ref_path, cands):
             verdict = f"poor match (overlap {overlap:.0%}): different cut, or not the same film"
         elif not all(abs(r) < 0.5 for r in known):
             verdict = "drifts / cut differs from the reference: a constant shift is not enough"
+        elif stretch != 1.0:
+            verdict = (f"same timing after a stretch + shift ({fps_label(stretch).replace('video', 'reference')}): "
+                       f"fix_hebrew_srt.py --scale {stretch:.9f} --shift {off:.1f}")
         elif abs(off) < 0.3:
             verdict = "same timing as the reference"
         else:
             verdict = f"same timing after a shift: fix_hebrew_srt.py --shift {off:.1f}"
         qtxt = "  ".join(f"Q{i + 1} {'n/a' if r is None else f'{r:+.1f}'}" for i, r in enumerate(res))
         print(f"{name}\n  cues {len(cues)}, last ends {ts(cues[-1][1])}\n  offset {off:+.1f} s, overlap {overlap:.0%}"
-              f"\n  residual per quarter after shift: {qtxt}\n  -> {verdict}\n")
+              f"\n  residual per quarter after {'stretch and ' if stretch != 1.0 else ''}shift: {qtxt}\n  -> {verdict}\n")
+
+
+FPS = {"23.976": 24000 / 1001, "24": 24.0, "25": 25.0, "29.97": 30000 / 1001, "30": 30.0}
+
+
+def fps_candidates(measured):
+    """Standard frame-rate ratios near a measured scale, both directions (which way ffsubsync's factor points
+    is checked by re-measuring, not assumed)."""
+    out = []
+    for a, fa in FPS.items():
+        for b, fb in FPS.items():
+            r = fa / fb
+            if a != b and (abs(r - measured) < 0.002 or abs(1 / r - measured) < 0.002) and r not in out:
+                out.append(r)
+    return out
+
+
+def fps_label(stretch):
+    for a, fa in FPS.items():
+        for b, fb in FPS.items():
+            if a != b and abs(fa / fb - stretch) < 1e-9:
+                return f"subtitle timed for {a} fps, video {b} fps; same as --fps {a}:{b}"
+    return "non-standard ratio"
 
 
 def main():
@@ -202,6 +237,20 @@ def main():
         qwavs.append(qw)
 
     print(f"audio: {total / 60:.1f} min\n")
+
+    def residuals(shifted):
+        res = []
+        for q, (a, b) in enumerate(quarters):
+            part = [(s - a, e - a, t) for s, e, t in shifted if a <= s < b]
+            if len(part) < 15:
+                res.append(None)
+                continue
+            qs = os.path.join(work, f"q{q + 1}.srt")
+            write(part, qs)
+            r, _ = ffsubsync(qwavs[q], qs, max_offset=20)
+            res.append(r)
+        return res
+
     for src in sys.argv[2:]:
         cues = load(src)
         name = os.path.basename(src)
@@ -214,29 +263,47 @@ def main():
         if off is None:
             print(f"{name}: ffsubsync found no alignment\n")
             continue
-        res = []
-        for q, (a, b) in enumerate(quarters):
-            part = [(s - a, e - a, t) for s, e, t in [(s + off, e + off, t) for s, e, t in cues] if a <= s < b]
-            if len(part) < 15:
-                res.append(None)
-                continue
-            qs = os.path.join(work, f"q{q + 1}.srt")
-            write(part, qs)
-            r, _ = ffsubsync(qwavs[q], qs, max_offset=20)
-            res.append(r)
+        stretch = 1.0
+        if abs(scale - 1.0) > 0.0005:
+            # A frame-rate mismatch is one constant stretch plus a shift. ffsubsync only prints the scale to
+            # 3 decimals, so try the standard ratio nearest to it, in both directions, and keep the one that
+            # then measures scale 1.000 and fits quarter by quarter.
+            best = None
+            for f in fps_candidates(scale):
+                scaled = [(s * f, e * f, t) for s, e, t in cues]
+                write(scaled, tmp)
+                o2, sc2 = ffsubsync(wav, tmp)
+                if o2 is None or abs(sc2 - 1.0) > 0.0005:
+                    continue
+                r2 = residuals([(s + o2, e + o2, t) for s, e, t in scaled])
+                worst = max((abs(r) for r in r2 if r is not None), default=99)
+                if best is None or worst < best[0]:
+                    best = (worst, f, o2, r2)
+            if best:
+                _, stretch, off, res = best
+            else:
+                res = residuals([(s + off, e + off, t) for s, e, t in cues])
+        else:
+            res = residuals([(s + off, e + off, t) for s, e, t in cues])
         known = [r for r in res if r is not None]
         spread_ok = all(abs(r) < 0.5 for r in known)  # fan subs jitter ~0.3 s; a cut moves seconds
-        if abs(scale - 1.0) > 0.001:
-            verdict = f"frame-rate mismatch (scale {scale:.4f}): a constant shift is not enough"
+        if abs(scale - 1.0) > 0.0005 and stretch == 1.0:
+            verdict = (f"frame-rate mismatch (scale {scale:.4f}) and no standard frame-rate ratio fits: "
+                       f"a different cut or edit; pick another file")
         elif not spread_ok:
-            verdict = "drifts / cut differs: quarters disagree, a constant shift is not enough"
+            verdict = "drifts / cut differs: quarters disagree, " + ("a stretch and shift are" if stretch != 1.0
+                                                                    else "a constant shift is") + " not enough"
+        elif stretch != 1.0:
+            verdict = (f"fits with stretch + shift ({fps_label(stretch)}): "
+                       f"fix_hebrew_srt.py --scale {stretch:.9f} --shift {off:.2f}")
         elif abs(off) < 0.3:
             verdict = "fits as-is"
         else:
             verdict = f"fits with shift: fix_hebrew_srt.py --shift {off:.2f}"
         qtxt = "  ".join(f"Q{i + 1} {'n/a' if r is None else f'{r:+.2f}'}" for i, r in enumerate(res))
+        how = f"after stretch x{stretch:.6f} and shift" if stretch != 1.0 else "after shift"
         print(f"{name}\n  cues {len(cues)}, last ends {ts(cues[-1][1])}\n  offset {off:+.2f} s, scale {scale:.3f}"
-              f"\n  residual per quarter after shift: {qtxt}\n  -> {verdict}\n")
+              f"\n  residual per quarter {how}: {qtxt}\n  -> {verdict}\n")
 
 
 if __name__ == "__main__":
