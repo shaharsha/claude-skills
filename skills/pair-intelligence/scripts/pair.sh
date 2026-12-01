@@ -72,7 +72,7 @@ usage: pair.sh --prompt-file <abs path> [options]
   --label <slug>          Names the run directory (default: <mode>-<engine>)
   --model <id>            Override the model
   --effort <level>        Codex: low|medium|high|xhigh|max. Gemini: low|medium|high,
-                          and xhigh on Hydrogen
+                          and xhigh on Hydrogen and Neon
   --web off|cached|live   Web access (default by mode). Codex: its search tool.
                           Gemini/agy: cached = search only, live = search and
                           page fetches. Gemini/OpenCode: anything but off = fetch.
@@ -396,9 +396,9 @@ if [[ "$ENGINE" == "codex" ]]; then
   esac
 else
   # Gemini 4 Hydrogen (GA 2026-11-12) by default: on Artificial Analysis v5 it
-  # scores 50.8 at high for $1.87 a task against Argon's 50.4 for $4.97, about
-  # 2.3x faster per token (2026-11-17). --model gemini-4-carbon is the strongest
-  # (60.0 at high) for the hardest plans. Gemini 4 Argon at low effort spent 0
+  # scores 51.0 at high for $1.87 a task against Argon's 50.5 for $7.06 at list
+  # price, about 2x faster per token (2026-12-02). --model gemini-4-neon (59.8 at
+  # high, $3.74) goes deeper; gemini-4-carbon (60.1, $7.76) is the slowest. Gemini 4 Argon at low effort spent 0
   # reasoning tokens and got a math check wrong: medium or above by default.
   : "${MODEL:=gemini-4-hydrogen}"
   case "$MODE" in
@@ -433,14 +433,22 @@ if [[ "$ENGINE" == "codex" ]]; then
   case "$EFFORT" in low|medium|high|xhigh|max) ;; *) echo "Codex --effort: low|medium|high|xhigh|max" >&2; exit 64 ;; esac
 else
   MODEL="${MODEL#google/}"
+  # An OpenCode-style id carries the effort as a variant (gemini-4-neon#xhigh):
+  # take it as the effort, so it is checked below and passed on exactly once.
+  if [[ "$MODEL" =~ \#(low|medium|high|xhigh)$ ]]; then
+    EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%\#"$EFFORT"}"
+    if [[ "$MODEL" =~ [-#](low|medium|high|xhigh)$ ]]; then
+      echo "--model names two efforts ($MODEL#$EFFORT); give one, as -$EFFORT or --effort" >&2; exit 64
+    fi
+  fi
   # agy names a model and its effort together (gemini-4-hydrogen-high).
   if [[ "$BACKEND" == "agy" && "$MODEL" =~ -(low|medium|high|xhigh)$ ]]; then
     EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%-"$EFFORT"}"
   fi
-  case "$EFFORT" in low|medium|high|xhigh) ;; *) echo "Gemini --effort: low|medium|high (xhigh on Hydrogen)" >&2; exit 64 ;; esac
-  # xhigh exists on Hydrogen only; Carbon and Argon reject it.
-  if [[ "$EFFORT" == xhigh && "$MODEL" != *hydrogen* ]]; then
-    echo "Gemini --effort xhigh: only Gemini 4 Hydrogen has it; use high with $MODEL" >&2; exit 64
+  case "$EFFORT" in low|medium|high|xhigh) ;; *) echo "Gemini --effort: low|medium|high (xhigh on Hydrogen and Neon)" >&2; exit 64 ;; esac
+  # xhigh exists on Hydrogen and Neon (GA 2026-11-18); Carbon and Argon reject it.
+  if [[ "$EFFORT" == xhigh && "$MODEL" != *hydrogen* && "$MODEL" != *neon* ]]; then
+    echo "Gemini --effort xhigh: only Gemini 4 Hydrogen and Neon have it; use high with $MODEL" >&2; exit 64
   fi
   [[ "$BACKEND" == "agy" ]] && MODEL="$MODEL-$EFFORT"
 fi

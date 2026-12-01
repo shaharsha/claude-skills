@@ -345,6 +345,14 @@ check "gemini: Claude instructions kept out"      '[[ "$(jq_py "$A" "d[\"no_clau
 check "gemini: image attached with -f"            '[[ "$(jq_py "$A" "\" \".join(d[\"args\"])")" == *"-f $T/shot.png"* ]]'
 out="$(FAKE_OC=ok bash "$P" --engine gemini --prompt-file "$T/prompt.md" --resume g1 2>&1)"
 check "gemini resume: -s carries the session id"  '[[ "$(jq_py "$(last_args oc)" "\" \".join(d[\"args\"])")" == *"-s ses_fake123"* ]]'
+n5="$(ls "$LOG"/oc-args-*.json 2>/dev/null | wc -l | tr -d ' ')"   # the fake numbers its calls in order
+out="$(FAKE_OC=ok bash "$P" --engine gemini --backend opencode --model 'google/gemini-4-neon#xhigh' --prompt-file "$T/prompt.md" 2>&1)"; r5=$?
+x5="$(jq_py "$LOG/oc-args-$n5.json" "\" \".join(d[\"args\"])")"
+bash "$P" --engine gemini --backend opencode --model 'google/gemini-4-carbon#xhigh' --prompt-file "$T/prompt.md" >/dev/null 2>&1; r6=$?
+check "OpenCode: an effort in the model id (#xhigh) is checked like --effort and passed once" '[[ $r5 -eq 0 && "$x5" == *"google/gemini-4-neon#xhigh"* && "$x5" != *"#xhigh#"* && $r6 -eq 64 ]]'
+bash "$P" --engine gemini --backend agy --model 'gemini-4-carbon-high#xhigh' --prompt-file "$T/prompt.md" >/dev/null 2>&1; r7=$?
+bash "$P" --engine gemini --backend opencode --model 'google/gemini-4-carbon#xhigh#high' --prompt-file "$T/prompt.md" >/dev/null 2>&1; r8=$?
+check "a model id with two efforts (-high#xhigh, #xhigh#high) is refused (64), not silently resolved" '[[ $r7 -eq 64 && $r8 -eq 64 ]]'
 out="$(FAKE_OC=error bash "$P" --engine gemini --prompt-file "$T/prompt.md" 2>&1)"; rc=$?
 check "gemini error event: exit 71"               '[[ $rc -eq 71 ]]'
 out="$(FAKE_OC=partial bash "$P" --engine gemini --prompt-file "$T/prompt.md" 2>&1)"; rc=$?
@@ -388,7 +396,9 @@ x1="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
 out="$(cd "$T/arepo" && FAKE_AGY=ok bash "$P" --engine gemini --backend agy --model gemini-4-hydrogen-xhigh --prompt-file "$T/prompt.md" 2>&1)"; r2=$?
 x2="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
 bash "$P" --engine gemini --backend agy --model gemini-4-argon --effort xhigh --prompt-file "$T/prompt.md" >/dev/null 2>&1; r3=$?
-check "Gemini xhigh: on Hydrogen as a flag or in the id; refused on other models (64)" '[[ $r1 -eq 0 && "$x1" == *"--model gemini-4-hydrogen-xhigh"* && $r2 -eq 0 && "$x2" == *"--model gemini-4-hydrogen-xhigh"* && "$x2" != *xhigh-* && $r3 -eq 64 ]]'
+out="$(cd "$T/arepo" && FAKE_AGY=ok bash "$P" --engine gemini --backend agy --model gemini-4-neon --effort xhigh --prompt-file "$T/prompt.md" 2>&1)"; r4=$?
+x4="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
+check "Gemini xhigh: on Hydrogen and Neon as a flag or in the id; refused on other models (64)" '[[ $r1 -eq 0 && "$x1" == *"--model gemini-4-hydrogen-xhigh"* && $r2 -eq 0 && "$x2" == *"--model gemini-4-hydrogen-xhigh"* && "$x2" != *xhigh-* && $r3 -eq 64 && $r4 -eq 0 && "$x4" == *"--model gemini-4-neon-xhigh"* ]]'
 check "agy: settings floor denies writes, MCP, URL actions" '[[ "$(cat "$(jq_py "$A" "d[\"args\"][d[\"args\"].index(\"--settings\")+1]")")" == *"write_file(*)"*"execute_url(*)"*"read_url(*)"*"mcp(*)"* ]]'
 check "agy gate (consult): wrapper yes, ls no, repo read yes, /etc no, search yes, fetch no, schedule no, chain no" \
   '[[ "$(dec)" == "auto_approve deny auto_approve deny auto_approve deny deny deny" ]]'
