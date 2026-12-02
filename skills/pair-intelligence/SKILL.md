@@ -26,7 +26,8 @@ you can answer by reading the code yourself, and mechanical commits (lint, a
 re-stamp, an unused import): read those diffs yourself. A config or docs change,
 or a few lines that change no logic, takes the short path at the top of
 `references/review.md` (the `## Mode: small change` template, medium effort);
-any change to logic gets a full round 1 at high effort.
+any change to logic gets a full round 1 at high effort on Codex (on Gemini, leave
+`--effort` unset: a review defaults to Neon at medium).
 
 ## Pick the mode
 
@@ -44,12 +45,12 @@ Read the mode's file before you write the prompt. Images work in any mode: add
 ## Pick the engine
 
 This skill's own measurements that name no model were taken on the default of
-their date: for Gemini, Argon before 2026-11-17; for Codex, GPT-6.1 Sol from 2026-09-29,
+their date: for Gemini, Argon before 2026-11-17 and Hydrogen until 2026-12-02; for Codex, GPT-6.1 Sol from 2026-09-29,
 GPT-6 Astra from 2026-09-23 and GPT-5.6 Sol before (undated ones too).
 
 | | `codex` (default) | `gemini` |
 |---|---|---|
-| Model | gpt-6.2-sol (`--model gpt-6.1-sol` for security-heavy work it refuses) | gemini-4-hydrogen (`--model gemini-4-neon` for deeper reviews, `gemini-4-carbon` for the hardest plans), through agy (`--backend opencode` as a fallback) |
+| Model | gpt-6.2-sol (`--model gpt-6.1-sol` for security-heavy work it refuses) | gemini-4-neon at medium for reviews and consults, gemini-4-hydrogen for the other modes (`--model gemini-4-carbon` for the hardest plans), through agy (`--backend opencode` as a fallback) |
 | Read-only | OS sandbox | a default-deny tool gate: it reads only the project, and `pair-fs` (list, find, grep, git) is the only command |
 | Web search | built in | Google search; with `--web live`, `pair-fetch` reads pages |
 | Images | yes | yes |
@@ -79,7 +80,7 @@ Models, flags and traps per engine: `references/engines.md`.
    for the command and returns its exit code, not a shell `&`: a `( ... ) &` job
    reports done at once and its exit code is lost. Codex usually answers in 1 to
    10 minutes, Gemini takes longer (defaults: 20 minutes for a Gemini consult, 30
-   for a review, set when Argon was the default; Hydrogen is faster). **Gemini over a large file or a multi-repo stage: always in the
+   for a review, set when Argon was the default; Neon and Hydrogen are faster). **Gemini over a large file or a multi-repo stage: always in the
    background, with `--timeout 1500` or more**; a foreground wait hits a
    harness's 10-minute cap (2026-11-12). The scripts are in this skill's folder,
    `~/.claude/skills/pair-intelligence/scripts/`:

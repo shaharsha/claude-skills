@@ -3,8 +3,8 @@
 `scripts/pair.sh` already handles everything below. Read this when a run fails,
 when you need a flag the script does not expose, or when you call a CLI by hand.
 Gemini measurements that name no model, dated before 2026-11-17 or undated, were
-taken on Gemini 4 Argon, the default until then; the default is now Hydrogen, and most have not been re-run
-on it.
+taken on Gemini 4 Argon, the default until then; the default was then Hydrogen and is, since
+2026-12-02, Neon at medium for reviews and consults. Most have not been re-run on either.
 This skill's own Codex measurements that name no model, dated before 2026-11-21
 or undated, were taken on an earlier default: GPT-6.1 Sol from 2026-09-29,
 GPT-6 Astra from 2026-09-23, GPT-5.6 Sol before. It is now GPT-6.2 Sol.
@@ -192,19 +192,30 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
     `GEMINI_API_KEY` (from the environment, else OpenCode's `auth.json`). Never
     combine the two: `modelProvider` switches a Vertex run back to the key.
   Neither secret reaches argv or the output.
-- **Models:** `gemini-4-hydrogen` by default since 2026-11-17. On Artificial
-  Analysis (Intelligence Index v5, list prices, pulled 2026-12-02) it scores
-  51.0 at `high` for $1.87 a task, against Argon's 50.5 for $7.06, at about 220
-  output tokens a second against Argon's 108; at `xhigh` 54.1 for $3.16.
-  `--model gemini-4-neon` (GA 2026-11-18, $3 / $15 per 1M) is the step up for
-  a review that needs deeper reasoning: on Artificial Analysis (pulled
-  2026-11-26) it scores 59.8 at `high` for $3.74 a task and 61.5 at `xhigh` for
-  $6.44, against Carbon's 60.1 at `high` for $7.76, and Google calls it the
-  model to use before Carbon. `--model gemini-4-carbon` stays for the hardest
-  plans; `gemini-4-argon` is still served. The id carries the effort:
-  `gemini-4-hydrogen-high` (the script adds `-<effort>` to `--model
-  gemini-4-hydrogen`); `--effort xhigh` works on Hydrogen and Neon only. Neon
-  `high` answered the same smoke consult in 35 s (2026-12-02). A smoke test on 2026-11-17 (one small consult through agy, all
+- **Models:** reviews and consults default to `gemini-4-neon` at `medium`
+  since 2026-12-02; ideate, research and browse stay on `gemini-4-hydrogen`
+  (the default for everything from 2026-11-17). Three real torque reviews (a
+  code diff and two plans) rerun on both settings with their original prompts:
+  Neon `medium` and Hydrogen `high` each caught the same 14 of the 24 findings
+  of the Codex round, Neon added 9 new real findings to Hydrogen's 5, both made
+  2 wrong claims, and Neon took 1,395 s against 1,726 s for about 30% less money
+  (from token counts at list price; most of the saving on the diff). On the plan read against two repositories
+  both caught only 3 of Codex's 11, so a Gemini review adds to a Codex round and
+  does not replace it; and Neon stated a finding a live check refuted with
+  "Confidence: High", so do not take its confidence labels at face value. On
+  Artificial Analysis (Intelligence Index v5, list prices, pulled 2026-12-02)
+  Neon scores 54.9 at `medium` for $1.90 a task, 59.8 at `high` for $3.74 and
+  61.5 at `xhigh` for $6.44; Hydrogen 41.1 at `medium` for $0.80, 51.0 at
+  `high` for $1.87 and 54.1 at `xhigh` for $3.16; Carbon 60.1 at `high` for
+  $7.76; Argon 50.5 at `high` for $7.06. Hydrogen runs about 220 output tokens a
+  second, Argon 108. In a review or consult, an explicit `--model` other
+  than Neon gets `high` when neither `--effort` nor the id names an effort, so
+  `--model gemini-4-hydrogen` is the old default.
+  `--model gemini-4-carbon` stays for the hardest plans; `gemini-4-argon` is
+  still served. The id carries the effort: `gemini-4-neon-medium` (the script
+  adds `-<effort>` to `--model gemini-4-neon`); `--effort xhigh` works on
+  Hydrogen and Neon only. Neon `high` answered the same smoke consult in 35 s
+  (2026-12-02), and Neon `medium` a similar four-check consult in 13 s, all right. A smoke test on 2026-11-17 (one small consult through agy, all
   four right): Hydrogen `high` 26 s, Argon `high` 33 s, Hydrogen `xhigh` 65 s,
   Carbon `high` 173 s.
 - **Run folders pile up** under `~/.cache/pair-intelligence` (273 by
@@ -220,7 +231,7 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
   tokens) and a consult $1.08 ($3.08). Several engines or rounds per document
   multiply it: a five-page reference panel across sessions came to about
   $90-104. An Argon fix-delta round still read broadly (340K-950K input
-  tokens for a three-finding delta, 2026-11-10; not yet measured on Hydrogen):
+  tokens for a three-finding delta, 2026-11-10; not yet measured on Hydrogen or Neon):
   run fix-delta rounds on Codex.
 - **What the script sets up:**
   - a private HOME (`~/.local/share/pair-intelligence/agy-home`, `PAIR_AGY_HOME`)
@@ -245,7 +256,7 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
     quote a file only with text it read in that turn, with path and line
     (2026-11-04: an Argon review quoted plan text that was not there). A
     review's default `--timeout` is 30 minutes on Gemini (20 on Codex): 4 of 10
-    good Argon reviews ran past 1000 s (2026-11-02/04; Hydrogen is faster). Its decisions land in
+    good Argon reviews ran past 1000 s (2026-11-02/04; Neon and Hydrogen are faster). Its decisions land in
     `RUN_DIR/gate.log`;
   - a settings floor under the gate: writes, MCP, URL reads and actuation, and
     the metacharacter pattern denied, so a broken gate still cannot write;
@@ -345,8 +356,10 @@ Tested on OpenCode 2.2.5 with a Gemini API key.
   desktop app's v2 CLI). The `opencode` on PATH may be the older v1, whose flags
   differ, and both share one database already migrated to v2, so do not drive it
   with v1. Override the path with `PAIR_OPENCODE`.
-- **Models:** `gemini-4-hydrogen` by default, as on agy ($1.50 / $7.50 per million
-  tokens; a rate-limited free tier on the API key). Effort is the variant:
+- **Models:** the same defaults as on agy: `gemini-4-neon` at `medium` for
+  reviews and consults ($3 / $15 per million tokens, no free tier),
+  `gemini-4-hydrogen` otherwise ($1.50 / $7.50; a rate-limited free tier on the
+  API key). Effort is the variant (a `-high` suffix on the id is read the same way):
   `#low`, `#medium`, `#high` (`#xhigh` on Hydrogen and Neon). Argon at low spent no
   reasoning tokens and got a simple check wrong, so the script defaults to
   medium or high.

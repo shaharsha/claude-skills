@@ -395,15 +395,21 @@ if [[ "$ENGINE" == "codex" ]]; then
     browse)   : "${EFFORT:=low}";    : "${WEB:=off}" ;;
   esac
 else
-  # Gemini 4 Hydrogen (GA 2026-11-12) by default: on Artificial Analysis v5 it
-  # scores 51.0 at high for $1.87 a task against Argon's 50.5 for $7.06 at list
-  # price, about 2x faster per token (2026-12-02). --model gemini-4-neon (59.8 at
-  # high, $3.74) goes deeper; gemini-4-carbon (60.1, $7.76) is the slowest. Gemini 4 Argon at low effort spent 0
-  # reasoning tokens and got a math check wrong: medium or above by default.
-  : "${MODEL:=gemini-4-hydrogen}"
+  # Reviews and consults: Gemini 4 Neon at medium (2026-12-02). Rerunning three
+  # real torque reviews (a diff and two plans) on Neon medium and Hydrogen high,
+  # each caught the same 14 of the 24 findings of the Codex round; Neon added 9
+  # new real ones to Hydrogen's 5, with 2 wrong claims each, in 1,395 s against
+  # 1,726 s and about 30% less money. On Artificial Analysis v5 Neon medium
+  # scores 54.9 for $1.90 a task, Hydrogen high 51.0 for $1.87.
+  # Other modes stay on Gemini 4 Hydrogen ($1.50 / $7.50 per 1M, half of Neon's)
+  # at medium, where Neon costs about 2.4x a task on Artificial Analysis ($1.90
+  # against $0.80). A review or consult on another --model gets high, the setting
+  # each model was measured at; that effort is filled in below, once the model id
+  # is final. Gemini 4 Argon at low effort spent 0 reasoning tokens and got a math
+  # check wrong: medium or above by default.
   case "$MODE" in
-    review|consult) : "${EFFORT:=high}" ;;
-    *)              : "${EFFORT:=medium}" ;;
+    review|consult) : "${MODEL:=gemini-4-neon}" ;;
+    *)              : "${MODEL:=gemini-4-hydrogen}"; : "${EFFORT:=medium}" ;;
   esac
   # "off" leaves a review of a private repo no channel to send file contents out
   # (search queries and fetched URLs both carry text). On agy, cached is search
@@ -435,19 +441,24 @@ else
   MODEL="${MODEL#google/}"
   # An OpenCode-style id carries the effort as a variant (gemini-4-neon#xhigh):
   # take it as the effort, so it is checked below and passed on exactly once.
-  if [[ "$MODEL" =~ \#(low|medium|high|xhigh)$ ]]; then
-    EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%\#"$EFFORT"}"
+  # agy names a model and its effort together (gemini-4-hydrogen-high); both forms
+  # are read on both backends (OpenCode would otherwise get gemini-4-neon-high#medium).
+  # An id left with a second effort after one is taken off is refused, not guessed.
+  if [[ "$MODEL" =~ [-#](low|medium|high|xhigh)$ ]]; then
+    id_given="$MODEL"; EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%?"$EFFORT"}"
     if [[ "$MODEL" =~ [-#](low|medium|high|xhigh)$ ]]; then
-      echo "--model names two efforts ($MODEL#$EFFORT); give one, as -$EFFORT or --effort" >&2; exit 64
+      echo "--model names two efforts ($id_given); give one, as -<effort> or --effort" >&2; exit 64
     fi
   fi
-  # agy names a model and its effort together (gemini-4-hydrogen-high).
-  if [[ "$BACKEND" == "agy" && "$MODEL" =~ -(low|medium|high|xhigh)$ ]]; then
-    EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%-"$EFFORT"}"
+  # Only a review or consult gets here with no effort: medium on Neon, high on any
+  # other model (gemini-4-hydrogen, the default until 2026-12-02, included).
+  if [[ -z "$EFFORT" ]]; then
+    if [[ "$MODEL" == gemini-4-neon ]]; then EFFORT=medium; else EFFORT=high; fi
   fi
   case "$EFFORT" in low|medium|high|xhigh) ;; *) echo "Gemini --effort: low|medium|high (xhigh on Hydrogen and Neon)" >&2; exit 64 ;; esac
   # xhigh exists on Hydrogen and Neon (GA 2026-11-18); Carbon and Argon reject it.
-  if [[ "$EFFORT" == xhigh && "$MODEL" != *hydrogen* && "$MODEL" != *neon* ]]; then
+  # Exact ids: a name that only contains "neon" says nothing about the model.
+  if [[ "$EFFORT" == xhigh && "$MODEL" != gemini-4-hydrogen && "$MODEL" != gemini-4-neon ]]; then
     echo "Gemini --effort xhigh: only Gemini 4 Hydrogen and Neon have it; use high with $MODEL" >&2; exit 64
   fi
   [[ "$BACKEND" == "agy" ]] && MODEL="$MODEL-$EFFORT"
