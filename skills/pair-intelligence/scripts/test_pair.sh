@@ -390,15 +390,28 @@ check "agy: the repo's .agents MCP server never starts (control: the fake starts
 check "agy: private HOME with the gate as its hook"  '[[ "$(jq_py "$A" "d[\"home\"]")" == "$T/agyhome" ]] && grep -q "agy_gate.py" "$T/agyhome/.gemini/config/hooks.json"'
 check "agy: key in the environment, not argv"      '[[ "$(jq_py "$A" "d[\"key\"]")" == fake-key-123 && "$(jq_py "$A" "\" \".join(d[\"args\"])")" != *fake-key-123* ]]'
 check "agy: prompt on stdin with the harness block" 'grep -q "2+2" "$LOG/agy-stdin-0.txt" && grep -q "pair-fs" "$LOG/agy-stdin-0.txt" && [[ "$(jq_py "$A" "\" \".join(d[\"args\"])")" != *"2+2"* ]]'
-check "agy: consult model id carries the effort, Hydrogen by default"   '[[ "$(jq_py "$A" "\" \".join(d[\"args\"])")" == *"--model gemini-4-hydrogen-high"* ]]'
-out="$(cd "$T/arepo" && FAKE_AGY=ok bash "$P" --engine gemini --backend agy --effort xhigh --prompt-file "$T/prompt.md" 2>&1)"; r1=$?
-x1="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
-out="$(cd "$T/arepo" && FAKE_AGY=ok bash "$P" --engine gemini --backend agy --model gemini-4-hydrogen-xhigh --prompt-file "$T/prompt.md" 2>&1)"; r2=$?
-x2="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
-bash "$P" --engine gemini --backend agy --model gemini-4-argon --effort xhigh --prompt-file "$T/prompt.md" >/dev/null 2>&1; r3=$?
-out="$(cd "$T/arepo" && FAKE_AGY=ok bash "$P" --engine gemini --backend agy --model gemini-4-neon --effort xhigh --prompt-file "$T/prompt.md" 2>&1)"; r4=$?
-x4="$(jq_py "$(last_args agy)" "\" \".join(d[\"args\"])")"
-check "Gemini xhigh: on Hydrogen and Neon as a flag or in the id; refused on other models (64)" '[[ $r1 -eq 0 && "$x1" == *"--model gemini-4-hydrogen-xhigh"* && $r2 -eq 0 && "$x2" == *"--model gemini-4-hydrogen-xhigh"* && "$x2" != *xhigh-* && $r3 -eq 64 && $r4 -eq 0 && "$x4" == *"--model gemini-4-neon-xhigh"* ]]'
+check "agy: consult model id carries the effort, Neon medium by default"   '[[ "$(jq_py "$A" "d[\"args\"][d[\"args\"].index(\"--model\")+1]")" == gemini-4-neon-medium ]]'
+# The exact model argument each fake CLI got (agy --model, OpenCode -m), read from
+# the args file that call wrote (the fakes number them): "dup" if the flag is not
+# there exactly once, "rc=N" if pair.sh failed.
+run_me() { local be="$1" pre flag n; shift
+  if [[ "$be" == agy ]]; then pre=agy-args; flag=--model; else pre=oc-args; flag=-m; fi
+  n="$(python3 -c 'import os,sys; print(sum(f.startswith(sys.argv[2]) for f in os.listdir(sys.argv[1])))' "$LOG" "$pre")"
+  (cd "$T/arepo" && FAKE_AGY=ok FAKE_OC=ok bash "$P" --engine gemini --backend "$be" "$@" --prompt-file "$T/prompt.md" >/dev/null 2>&1) || { echo "rc=$?"; return; }
+  jq_py "$LOG/$pre-$n.json" "d[\"args\"][d[\"args\"].index(\"$flag\")+1] if d[\"args\"].count(\"$flag\") == 1 else \"dup\""; }
+x1="$(run_me agy --model gemini-4-hydrogen --effort xhigh)"; x2="$(run_me agy --model gemini-4-hydrogen-xhigh)"
+x3="$(run_me agy --model gemini-4-argon --effort xhigh)"; x4="$(run_me agy --model gemini-4-neon --effort xhigh)"
+x5="$(run_me opencode --model gemini-4-carbon-neon-canary-xhigh)"; x6="$(run_me agy --model gemini-4-hydrogen-preview --effort xhigh)"
+check "Gemini xhigh: on the exact ids gemini-4-hydrogen and gemini-4-neon, as a flag or in the id; refused (64) on any other id, one containing neon included" '[[ "$x1" == gemini-4-hydrogen-xhigh && "$x2" == gemini-4-hydrogen-xhigh && "$x3" == rc=64 && "$x4" == gemini-4-neon-xhigh && "$x5" == rc=64 && "$x6" == rc=64 ]]'
+v1="$(run_me opencode --model 'gemini-4-neon#medium-high')"; v2="$(run_me agy --model gemini-4-neon-high-medium)"; v3="$(run_me opencode --model 'gemini-4-neon-high#medium')"
+check "a model id with two efforts in any order of - and # is refused (64)" '[[ "$v1" == rc=64 && "$v2" == rc=64 && "$v3" == rc=64 ]]'
+d1="$(run_me agy --mode review)"; d2="$(run_me agy --mode research)"; d3="$(run_me agy --mode ideate)"
+d4="$(run_me agy --model gemini-4-hydrogen)"; d5="$(run_me agy --mode review --model google/gemini-4-carbon)"
+d6="$(run_me opencode)"; d7="$(run_me opencode --mode review --model google/gemini-4-neon)"; d8="$(run_me agy --mode review --effort high)"
+d9="$(run_me opencode --mode review)"; d10="$(run_me opencode --mode ideate)"; d11="$(run_me opencode --model gemini-4-hydrogen)"
+check "Gemini defaults: Neon medium for review and consult on agy and OpenCode; Hydrogen medium for research and ideate; another --model gets high; --effort wins" '[[ "$d1" == gemini-4-neon-medium && "$d2" == gemini-4-hydrogen-medium && "$d3" == gemini-4-hydrogen-medium && "$d4" == gemini-4-hydrogen-high && "$d5" == gemini-4-carbon-high && "$d6" == "google/gemini-4-neon#medium" && "$d7" == "google/gemini-4-neon#medium" && "$d8" == gemini-4-neon-high && "$d9" == "google/gemini-4-neon#medium" && "$d10" == "google/gemini-4-hydrogen#medium" && "$d11" == "google/gemini-4-hydrogen#high" ]]'
+e1="$(run_me opencode --model google/gemini-4-neon-high)"; e2="$(run_me opencode --mode review --model gemini-4-hydrogen-neon-canary)"
+check "OpenCode reads a -high suffix as the effort; only the exact id gemini-4-neon gets the Neon default" '[[ "$e1" == "google/gemini-4-neon#high" && "$e2" == "google/gemini-4-hydrogen-neon-canary#high" ]]'
 check "agy: settings floor denies writes, MCP, URL actions" '[[ "$(cat "$(jq_py "$A" "d[\"args\"][d[\"args\"].index(\"--settings\")+1]")")" == *"write_file(*)"*"execute_url(*)"*"read_url(*)"*"mcp(*)"* ]]'
 check "agy gate (consult): wrapper yes, ls no, repo read yes, /etc no, search yes, fetch no, schedule no, chain no" \
   '[[ "$(dec)" == "auto_approve deny auto_approve deny auto_approve deny deny deny" ]]'
