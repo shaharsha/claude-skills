@@ -49,14 +49,14 @@ GPT-6 Astra from 2026-09-23 and GPT-5.6 Sol before (undated ones too).
 
 | | `codex` (default) | `gemini` |
 |---|---|---|
-| Model | gpt-6.2-sol (`--model gpt-6.1-sol` for security-heavy work it refuses) | gemini-4-hydrogen (`--model gemini-4-carbon` for the hardest plans), through agy (`--backend opencode` as a fallback) |
+| Model | gpt-6.2-sol (`--model gpt-6.1-sol` for security-heavy work it refuses) | gemini-4-hydrogen (`--model gemini-4-neon` for deeper reviews, `gemini-4-carbon` for the hardest plans), through agy (`--backend opencode` as a fallback) |
 | Read-only | OS sandbox | a default-deny tool gate: it reads only the project, and `pair-fs` (list, find, grep, git) is the only command |
 | Web search | built in | Google search; with `--web live`, `pair-fetch` reads pages |
 | Images | yes | yes |
 | Enforced JSON | `--schema` | no |
 | Live browser | `--domains`, any mode; stays read-only | `--domains`, any mode |
 | Run code | `--runnable` (review, consult): a disposable copy, network off | no |
-| Cost | ChatGPT plan quota | per token: Vertex AI on your GCP project when an agy ADC copy exists, else the API key (Hydrogen $1.50 / $7.50 per 1M; Carbon and Argon cost more and have no free tier) |
+| Cost | ChatGPT plan quota | per token: Vertex AI on your GCP project when an agy ADC copy exists, else the API key (Hydrogen $1.50 / $7.50 per 1M; Neon $3 / $15; Carbon and Argon $4 / $20; only Hydrogen has a free tier) |
 
 Use Codex unless the user names Gemini, Codex is unavailable or rate-limited, or
 you want two lineages. **Both engines:** for a high-stakes review or a contested

@@ -193,14 +193,18 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
     combine the two: `modelProvider` switches a Vertex run back to the key.
   Neither secret reaches argv or the output.
 - **Models:** `gemini-4-hydrogen` by default since 2026-11-17. On Artificial
-  Analysis (Intelligence Index v5, pulled that day) it scores 50.8 at `high`
-  for $1.87 a task, against Argon's 50.4 for $4.97, at about 206 output tokens a
-  second against Argon's 89; at `xhigh`, its own extra level, 53.9 for $3.16.
-  `--model gemini-4-carbon` is the strongest (60.0 at `high`, $5.48 a task at
-  the intro price) for a plan worth the extra time; `gemini-4-argon` stays
-  available. The id carries the effort: `gemini-4-hydrogen-high` (the script
-  adds `-<effort>` to `--model gemini-4-hydrogen`); `--effort xhigh` works on
-  Hydrogen only. A smoke test on 2026-11-17 (one small consult through agy, all
+  Analysis (Intelligence Index v5, list prices, pulled 2026-12-02) it scores
+  51.0 at `high` for $1.87 a task, against Argon's 50.5 for $7.06, at about 220
+  output tokens a second against Argon's 108; at `xhigh` 54.1 for $3.16.
+  `--model gemini-4-neon` (GA 2026-11-18, $3 / $15 per 1M) is the step up for
+  a review that needs deeper reasoning: on Artificial Analysis (pulled
+  2026-11-26) it scores 59.8 at `high` for $3.74 a task and 61.5 at `xhigh` for
+  $6.44, against Carbon's 60.1 at `high` for $7.76, and Google calls it the
+  model to use before Carbon. `--model gemini-4-carbon` stays for the hardest
+  plans; `gemini-4-argon` is still served. The id carries the effort:
+  `gemini-4-hydrogen-high` (the script adds `-<effort>` to `--model
+  gemini-4-hydrogen`); `--effort xhigh` works on Hydrogen and Neon only. Neon
+  `high` answered the same smoke consult in 35 s (2026-12-02). A smoke test on 2026-11-17 (one small consult through agy, all
   four right): Hydrogen `high` 26 s, Argon `high` 33 s, Hydrogen `xhigh` 65 s,
   Carbon `high` 173 s.
 - **Run folders pile up** under `~/.cache/pair-intelligence` (273 by
@@ -209,8 +213,8 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
 - **Cost:** a Gemini run prints `TOKENS=in:N,out:N,cached:N`, and `out` includes
   thinking (the sums matched the billing export to the token on 2026-11-04 and
   11-05). Per 1M tokens, Hydrogen costs $1.50 input, $7.50 output and $0.075
-  cached input, flat; Carbon and Argon list at $4 / $20 / $0.20, halved by a
-  launch promotion through Nov 30 2026. Measured on Argon, over 69 runs on
+  cached input, flat; Neon $3 / $15 / $0.15; Carbon and Argon $4 / $20 / $0.20
+  (their launch promotion, which halved that, ended on Nov 30 2026). Measured on Argon, over 69 runs on
   2026-11-02 to 11-07 at list price, a review cost a median $3.32 (90th
   percentile $5.66, highest $10.53; the median read 3.3M input and cached
   tokens) and a consult $1.08 ($3.08). Several engines or rounds per document
@@ -343,7 +347,7 @@ Tested on OpenCode 2.2.5 with a Gemini API key.
   with v1. Override the path with `PAIR_OPENCODE`.
 - **Models:** `gemini-4-hydrogen` by default, as on agy ($1.50 / $7.50 per million
   tokens; a rate-limited free tier on the API key). Effort is the variant:
-  `#low`, `#medium`, `#high` (`#xhigh` on Hydrogen). Argon at low spent no
+  `#low`, `#medium`, `#high` (`#xhigh` on Hydrogen and Neon). Argon at low spent no
   reasoning tokens and got a simple check wrong, so the script defaults to
   medium or high.
 - **What the script passes:** `run --standalone --agent pair --format json`, the
