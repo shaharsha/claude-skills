@@ -1,6 +1,6 @@
 # Clip failure modes and their fixes
 
-Every row below happened in a real animated episode (Gemini Omni Flash 1.1, 2026-10); the examples here are rewritten as fictional scenes. Find the problem on a take sheet first (`take_sheet.py sheet`), name the exact second, then pick the fix. Where the problem sits decides the fix.
+Every row below happened in a real animated episode (Gemini Omni Flash 1.1, 2026-10; its requests now go to 1.2); the examples here are rewritten as fictional scenes. Find the problem on a take sheet first (`take_sheet.py sheet`), name the exact second, then pick the fix. Where the problem sits decides the fix.
 
 | Symptom | How it shows on a sheet | Fix |
 |---|---|---|
@@ -10,7 +10,7 @@ Every row below happened in a real animated episode (Gemini Omni Flash 1.1, 2026
 | A hand passes through a body | a hand overlaps another character mid-clip | pin the hands: "her hands stay flat on the table the whole time; no hand crosses in front of anyone's body"; retake |
 | Glowing eyes on a hooded or shadowed figure | bright dots on a dark shape | "a solid dark shape with no visible face, eyes or glow" |
 | A gesture before its line, then again (points, lowers, points) | the pose repeats | start the clip after the first gesture (`--off`), or split the shot: play the earlier line on a crop that keeps the hand out of frame, then cut into the clip after the gesture |
-| A scene cut mid-clip | one column looks like a different shot; confirm with `ffmpeg -i clip.mp4 -vf "select='gt(scene,0.3)',showinfo" -an -f null - 2>&1 \| grep pts_time` | "no scene cuts" in the base prompt; trim before the cut |
+| A scene cut mid-clip | one column looks like a different shot; confirm with `ffmpeg -i clip.mp4 -vf "select='gt(scene,0.3)',showinfo" -an -f null - 2>&1 \| grep pts_time` | "a single continuous shot, no scene cuts" in the base prompt (1.2 makes multi-shot stories by default); trim before the cut |
 | Faces drift from the character art | later columns look less like the cards, often as the camera moves closer | keep clips ≤ 8 s; describe people by clothes, not names; pin the framing: "the camera keeps the same distance; the face never gets larger than in the first frame" |
 | Text appears or the still's text garbles | letters in frames | "No text, no subtitles" in the base; keep text out of the still and overlay it in the edit |
 

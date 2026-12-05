@@ -38,7 +38,7 @@ Every gate is a stop: send the artifact, ask, wait. Commands are `python3 <this-
 | 6 | Lines | `lines` | the set by ear, with timestamps; names A/B | cents to a few $ |
 | 7 | Music and SFX | `sound` | the music | cents |
 | 8 | **Animatic** | `build` (no clips yet: stills with camera moves) | **pace and order, before any video spend** | free |
-| 9 | Animation | `animate`, sheets, retakes with `animate S --takes 2` + `animate pick S K` | motion, from sheets | ~$0.10 per second of clip, per take |
+| 9 | Animation | `animate`, sheets, retakes with `animate S --takes 2` + `animate pick S K` | motion, from sheets | ~$0.07 per second of clip at 720p, per take |
 | 10 | Lip-sync | `lipsync prep`, face points in config, `lipsync run` | spot-check frames | ~$0.13 per second |
 | 11 | Edit and deliver | `build`, `sheet`, `deliver` | the human watches the mp4 | free |
 
@@ -62,6 +62,7 @@ Rules that held up (details and a worked example: `references/script-writing.md`
 - `speakers`: voices that are never drawn, such as a narrator (`{"display": null, "voice": "<id>"}` gives subtitles without a name).
 - `lines`: id, speaker, text with audio tags; `trim` and `level` on one-word lines.
 - `shots`: image, lines (`"02-3@-0.4"` overlaps the previous line), pads, `mindur`, camera, fx, sfx, overlays, clip offset and speed.
+- `animate`: per shot, its panel, the motion prompt and `dur`, the clip length in whole seconds (3-15). Without `dur`, Omni makes and bills a 10 s clip.
 - `music_cues`: `[cue, from shot, to shot, volume, offset]`. The build warns when a cue is shorter than its window.
 - `lipsync`: which shots, which lines to skip, one face point per part.
 - `prompts`: override `char_style` and `panel_style` for a different look (3D cartoon, watercolor, photoreal).

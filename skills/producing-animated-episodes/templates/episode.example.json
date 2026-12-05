@@ -28,8 +28,8 @@
   "p01":  {"chars": ["maya", "ido"], "scene": "SCENE: a small student kitchen at night, one empty pizza box open on the counter. SUBJECT: Maya points furiously at the empty box; Ido stands behind her with sauce on his sleeve, looking at the ceiling."},
   "p02s": {"chars": ["ido"], "scene": "SCENE: a selfie-style video call frame. SUBJECT: Ido, close-up, sweating, fake smile, a pizza crust visible in the corner of the frame."}
  },
- "animate": {"base": "Bring this still to life as it is: same art style, palette and layout, every face and outfit unchanged. Nothing written on screen, nobody new, one continuous shot. ",
-             "shots": {"S01": {"panel": "p01", "motion": "[0-3s] The woman in the red bomber jacket points at the empty box and talks, outraged. [3-5s] The tall man in the green hoodie slowly hides his sleeve behind his back."}}},
+ "animate": {"base": "Use this image as the starting frame and bring it to life as it is: same art style, palette and layout, every face and outfit unchanged. A single continuous shot, no scene cuts. Nothing written on screen, nobody new. No dialogue, no music. ",
+             "shots": {"S01": {"panel": "p01", "motion": "[0-3s] The woman in the red bomber jacket points at the empty box and talks, outraged. [3-5s] The tall man in the green hoodie slowly hides his sleeve behind his back.", "dur": 5}}},
  "music": {"theme": {"prompt": "Light comic mystery bed, plucked cello and tiptoeing clarinet, soft shaker, curious and loopable. No vocals.", "seconds": 16}},
  "sfx": {"whoosh": {"prompt": "quick swish for a scene transition", "seconds": 0.6}},
  "music_cues": [["theme", "S01", "S03", 0.35, 0]],

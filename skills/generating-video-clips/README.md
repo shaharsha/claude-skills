@@ -17,7 +17,7 @@ This skill is what a full animated episode taught about each of those.
 
 | Script | What it does |
 |---|---|
-| `scripts/omni_generate.py` | Still to 4-9 s clip with Gemini Omni Flash 1.1 through Google's Interactions API; multiple takes; never overwrites; retries 429/5xx; no partial files |
+| `scripts/omni_generate.py` | Still to 3-15 s clip with Gemini Omni 1.2 Flash through Google's Interactions API; clip length per job or `--duration`; multiple takes; never overwrites; retries 429/5xx; no partial files |
 | `scripts/take_sheet.py` | `sheet`: one image with rows = takes and columns = times, for comparing takes. `point`: a frame with a box at a pixel, to confirm a lip-sync speaker point |
 | `scripts/lipsync_parts.py` | `normalize`: clip to exactly N frames (offset, slow-down, fps, scale, last-frame hold). `split`: shot into one-speaker parts with padded audio. `join`: synced parts back together, frame-exact |
 | `scripts/lipsync_fal.py` | Sync 3 lip-sync on fal (`fal-ai/sync-lipsync/v3`) with a speaker point; upload, queue, poll, download; batch with `--jobs` |
@@ -52,7 +52,7 @@ ln -s "$PWD/claude-skills/skills/generating-video-clips" ~/.claude/skills/genera
 ## Quick start
 
 ```bash
-# 1. animate (jobs.json: {"base": "...", "jobs": {"S05": {"image": "panels/p05.png", "prompt": "[0-3s] ..."}}})
+# 1. animate (jobs.json: {"base": "...", "jobs": {"S05": {"image": "panels/p05.png", "prompt": "[0-3s] ...", "duration": 6}}})
 python3 scripts/omni_generate.py jobs.json clips/ --takes 2
 
 # 2. look at the takes, pick one
@@ -70,7 +70,9 @@ python3 scripts/lipsync_parts.py join parts/S05_plan.json synced/ final/S05.mp4
 ## Gotchas
 
 - **Name people by clothes in the motion prompt**, not by name: the model doesn't know your characters.
-- **Mute the clip.** Omni invents its own audio track.
+- **Set the clip length.** Without `duration`, Omni 1.2 makes and bills a 10 s clip.
+- **Ask for a single continuous shot, no scene cuts.** Otherwise Omni 1.2 tells the still as a multi-shot story.
+- **Mute the clip.** Omni always invents its own audio track.
 - **Sheet every take.** Doubled props, new doors and second figures are common, and they are easy to see on a sheet and easy to miss otherwise.
 - **A bad first second is an offset, not a re-roll.**
 - **Lip-sync one speaker per part, with a point on their face.** A two-person shot synced whole animates one mouth for both lines.

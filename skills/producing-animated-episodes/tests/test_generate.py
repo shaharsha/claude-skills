@@ -68,7 +68,9 @@ def test_sound_and_animate(tiny):
     s = G.sound_requests(tiny)
     assert s["theme"][0].endswith("/v1/music") and s["theme"][1]["model_id"] == "music_v2_5"
     assert s["ding"][0].endswith("/v1/sound-generation")
-    assert G.animate_jobs(tiny) == {"S02": ["p02", "BASE [0-3s] the woman talks."]}
+    assert G.animate_jobs(tiny) == {"S02": {"panel": "p02", "prompt": "BASE [0-3s] the woman talks.", "duration": None}}
+    tiny.data["animate"]["shots"]["S02"]["dur"] = 6
+    assert G.animate_jobs(tiny)["S02"]["duration"] == 6
     d = G.prompts_dump(tiny)
     assert set(d) == {"char_face", "char_card", "char_final", "panel_draft", "panel_drafthq", "panel_final", "lines", "sound", "animate"}
 
@@ -213,6 +215,30 @@ def test_animate_force_and_retakes_replace_existing_clips(tiny, monkeypatch):
     assert not calls                                                     # both takes exist: nothing to do
     episode.main([tiny.root, "animate", "S02", "--takes", "2", "--force"])
     assert calls and not os.path.exists(tiny.path("clips", "S02_t1.mp4"))  # earlier takes moved aside: 2 new takes
+
+
+def test_animate_passes_shot_dur_to_the_clip_job(tiny, monkeypatch, capsys):
+    ep = setup(tiny)
+    ep.data["animate"]["shots"]["S02"]["dur"] = 4
+    ep.data["animate"]["shots"]["S03"] = {"panel": "p03", "motion": "[0-2s] the sign sways."}
+    save(ep)
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    for p in ("p02", "p03"):
+        touch(tiny.path("panels_final", f"{p}.png"))
+    calls = capture(monkeypatch)
+    episode.main([tiny.root, "animate"])
+    jobs = json.load(open(tiny.path("clips", "_jobs.json")))["jobs"]
+    assert jobs["S02"]["duration"] == 4 and "duration" not in jobs["S03"]   # no dur: omni_generate's default
+    assert calls and "--duration" not in calls[-1]
+    out = capsys.readouterr().out
+    assert "S03" in out and "10 s" in out                                   # the shot without dur is named
+
+
+def test_animate_rejects_bad_dur(tiny):
+    ep = setup(tiny)
+    ep.data["animate"]["shots"]["S02"]["dur"] = 20
+    with pytest.raises(SystemExit, match="S02"):
+        G.animate_jobs(ep)
 
 
 # ---- narration: a narrator is a speaker with a voice, never drawn

@@ -7,7 +7,7 @@ description: Use when turning a still image, illustration, comic panel or charac
 
 ## Overview
 
-A finished still becomes a 4-9 s clip with an image-to-video model. Then, if a character talks on screen, a lip-sync model re-times their mouth to your own dialogue. You cannot watch the result: judge every clip from extracted frames (`scripts/take_sheet.py`, and the viewing-videos skill), and let the human have the final say on motion.
+A finished still becomes a 3-15 s clip with an image-to-video model. Then, if a character talks on screen, a lip-sync model re-times their mouth to your own dialogue. You cannot watch the result: judge every clip from extracted frames (`scripts/take_sheet.py`, and the viewing-videos skill), and let the human have the final say on motion.
 
 **Requirements:** Python 3 (stdlib only) and ffmpeg/ffprobe. Keys go in env vars: `GEMINI_API_KEY` (a Google AI Studio key; an image-scoped one works, and `GEMINI_IMAGE_API_KEY` is read as a fallback) for Omni, and `FAL_KEY` (the full key exactly as fal shows it) for lip-sync. Never print them.
 
@@ -15,7 +15,7 @@ A finished still becomes a 4-9 s clip with an image-to-video model. Then, if a c
 
 | Model | Reached through | Use for | Notes |
 |---|---|---|---|
-| **Gemini Omni Flash 1.1** (`gemini-omni-1.1-flash`) | Google Interactions API, AI Studio key | **Default** for illustrated, anime and cartoon stills; also worked on a photoreal still (one test) | keeps art style and faces; any input aspect (a 2:3 still came back as clean 9:16, so no need to outpaint or crop first); 720p 9:16 or 16:9; synchronous, ~25-35 s per clip; adds its own audio (mute it) |
+| **Gemini Omni 1.2 Flash** (`gemini-omni-1.2-flash`) | Google Interactions API, AI Studio key | **Default** for illustrated, anime and cartoon stills; also worked on a photoreal still (one test) | keeps art style and faces; any input aspect (a 2:3 still came back as clean 9:16, so no need to outpaint or crop first); 9:16 or 16:9 at 360p, 720p, 1080p or 4k; 3-15 s, set with `duration` (default 10 s); synchronous, ~25-35 s per clip; always adds its own audio (mute it). Requests to 1.1 have gone to 1.2 since 2026-12-03 |
 | Veo 3.1 / Veo 3.1 Fast | Gemini API, image as the start frame | photoreal stills | not used in our runs; check current docs first |
 | Seedance 2.5 | ElevenLabs Flows, or ByteDance directly | alternative look | needed account approval when tried |
 | Any model inside ElevenLabs Flows | ElevenLabs API | one key for everything | API access needs the Pro plan (402 `paid_plan_required`) and the key's `image_video_generation` permission (401 without it); Omni there is app-only |
@@ -25,18 +25,21 @@ For lip-sync, **Sync 3 on fal** (`fal-ai/sync-lipsync/v3`) is the default. It wo
 ## Animate a still
 
 ```bash
-python3 <this-skill-dir>/scripts/omni_generate.py jobs.json clips/ [--takes 3] [--only S05]
+python3 <this-skill-dir>/scripts/omni_generate.py jobs.json clips/ [--takes 3] [--only S05] [--duration 6]
 ```
 ```json
-{"base": "Bring this still to life as it is: same art style, palette, light and layout, and every character keeps the face, hair, build and clothes they have in it. Natural, fluid movement. Nothing written on screen, no speech bubbles, nobody new, one continuous shot. ",
- "jobs": {"S05": {"image": "panels/p05.png",
+{"base": "Use this image as the starting frame and bring it to life as it is: same art style, palette, light and layout, and every character keeps the face, hair, build and clothes they have in it. Natural, fluid movement. A single continuous shot, no scene cuts. Nothing written on screen, no speech bubbles, nobody new. No dialogue, no music. ",
+ "jobs": {"S05": {"image": "panels/p05.png", "duration": 6,
                   "prompt": "[0-3s] The woman in the red jacket lifts the phone and talks, excited. [3-6s] The friend in the green hoodie leans back on the sofa and laughs. Slow camera push-in."}}}
 ```
 How to write the prompt (full guide with examples in `references/gemini-omni.md`):
-- **A per-second timeline**, one beat per bracket. The clip runs about as long as the timeline.
+- **Set the length.** `duration` (per job, or `--duration` for all) is whole seconds, 3-15, and wins over any length in the prompt. Without it every clip is 10 s, and you pay for all 10.
+- **Ask for one shot.** The model builds a multi-shot story by default; "a single continuous shot, no scene cuts" keeps it on the still.
+- **A per-second timeline**, one beat per bracket, ending at the `duration`.
 - **Name people by what they wear**, never by name: the model doesn't know who "Dana" is.
 - **Say "talks"** for anyone who will be lip-synced, so the mouth already moves.
 - **Pin what must not change**: "the camera stays still", "one single window on the left wall", "exactly ONE hooded figure", "her hands stay flat on the table". Each pin in `references/failure-modes.md` came from a real failure.
+- **Write negatives into the prompt** ("Do not ...", "No ..."). There is no negative-prompt parameter.
 
 ## Review every take before using it
 
@@ -83,11 +86,11 @@ An edit needs a clip that fills its shot exactly, at the edit's frame rate:
 
 Details, model choice and failure cases: `references/lipsync.md`.
 
-## Costs and times (measured 2026-10)
+## Costs and times (Omni: list price 2026-12; lip-sync: measured 2026-10)
 
 | Step | Count | Cost | Time |
 |---|---|---|---|
-| Omni clip | per second of output video (a 6 s clip is ~$0.60; plan ~1.5 calls per shot for retakes) | ~$0.10 | ~30 s per call, 4 in parallel |
+| Omni clip | per second of output video at 720p (a 6 s clip is ~$0.42; plan ~1.5 calls per shot for retakes) | ~$0.07 | ~30 s per call, 4 in parallel |
 | Sync 3 lip-sync | per second of output (a part is typically 3-6 s) | ~$0.13 | ~70-150 s per part, 6 in parallel |
 
 ## Common mistakes
@@ -95,7 +98,9 @@ Details, model choice and failure cases: `references/lipsync.md`.
 | Mistake | Result | Fix |
 |---|---|---|
 | Naming characters in the video prompt | the wrong person moves | describe them by clothes |
-| Keeping Omni's audio | invented voices and music under your dialogue | mute it (`-an`) |
+| Keeping Omni's audio | invented voices and music under your dialogue | prompt "No dialogue, no music", and still mute it (`-an`) |
+| No `duration` | every clip is 10 s and billed as 10 s | set `duration` to the shot's length |
+| A prompt without "single continuous shot" | the model cuts to new angles mid-clip | ask for a single continuous shot, no scene cuts |
 | Using a take without a sheet | doubled props and new doors ship | sheet every take |
 | Re-rolling the whole clip for a bad first second | new problems elsewhere | offset plus slow-down |
 | Lip-syncing a whole two-speaker shot | one mouth moves for both lines | split at line boundaries, one speaker per part |

@@ -77,8 +77,9 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 `hq` null means automatic: 2 or more characters are drafted with Sunburst `high`, otherwise Flare. `text_exception` names the only text allowed in the panel, quoted, once.
 
 ```json
-"animate": {"base": "<prefix for every clip prompt>", "shots": {"S01": {"panel": "p01", "motion": "[0-3s] ..."}}}
+"animate": {"base": "<prefix for every clip prompt>", "shots": {"S01": {"panel": "p01", "motion": "[0-3s] ...", "dur": 5}}}
 ```
+`dur` is optional: the clip length in whole seconds, 3-15, sent to the video model as its duration. Set it to the shot's length from `build/timeline.json`, rounded up. Without it the model makes, and bills, a 10 s clip. (This is not the shot's own `dur` below, which fixes the length of a shot without lines.)
 
 ## shots
 

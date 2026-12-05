@@ -72,6 +72,7 @@ episode.py PROJECT build                 # before any clips exist: every shot is
 The animatic has the real voices, timing, subtitles, cards, music and effects, with stills instead of motion. It is the cheapest place to change pace, order and line choice: a changed line costs cents now, but after animation it also costs the clips for that shot.
 - **Gate:** the human watches the animatic and approves the pace, plus the video budget for the next two phases.
 - **Then write the motion prompts from the real timing.** `build/timeline.json` has each shot's length and each line's start and end within it; make each shot's `[0-3s]` beats match (a character "talks" during their line, reacts outside it), and keep dialogue shots under about 8-9 s, the clip length a model holds well.
+- **Give each animated shot a `dur`**: its length from the timeline, rounded up to whole seconds (3-15). It is sent as the clip's duration and wins over the timeline in the prompt. Without it every clip is 10 s, billed as 10 s, and longer than most shots.
 
 ## 9. Animation
 
@@ -85,7 +86,7 @@ episode.py PROJECT animate pick S05 2    # install take 2 as video/omni/S05.mp4 
 Existing clips and takes are never regenerated without `--force`, so a rerun after a failure fills only the gaps.
 Sheet every take (generating-video-clips `take_sheet.py`). Fix bad starts with `clip_off`, short clips with `clip_speed`, and bad middles by splitting the shot. Regenerate only what can't be fitted.
 - **Gate:** motion, from sheets.
-- **Cost:** about $0.10 per second of clip, per take: a 6 s shot is about $0.60 per take, so `--takes 2` on every shot doubles the bill. Start with one take and retake only what fails; `animate` prints the cost of what it made.
+- **Cost:** about $0.07 per second of clip at 720p (Gemini Omni 1.2 Flash), per take: a 6 s shot is about $0.42 per take, so `--takes 2` on every shot doubles the bill. Start with one take and retake only what fails. `animate` prints an estimate before it starts, names the shots without a `dur`, and prints the cost of what it made. A Tier 1 Gemini key allows 40 clip requests a day, so a full episode with retakes may take more than a day or a higher tier.
 
 ## 10. Lip-sync
 
