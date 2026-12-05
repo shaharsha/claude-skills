@@ -31,8 +31,9 @@ def nframes(path):
 # ---- omni_generate
 def test_omni_body_shape():
     b = OG.build_body(b"jpg", "move", "9:16", "720p")
-    assert b["model"] == "gemini-omni-1.1-flash"
+    assert b["model"] == "gemini-omni-1.2-flash"
     assert b["response_format"] == {"type": "video", "aspect_ratio": "9:16", "resolution": "720p"}
+    assert OG.build_body(b"jpg", "move", duration=6)["response_format"]["duration"] == "6s"
     assert b["input"][0]["mime_type"] == "image/jpeg" and b["input"][1] == {"type": "text", "text": "move"}
     assert b["store"] is False and b["background"] is False
 
@@ -77,6 +78,37 @@ def test_omni_main_skips_existing_takes(tmp_path, monkeypatch, capsys):
     OG.main()
     assert made == [("B P", str(tmp_path / "S1_t2.mp4"))]
     assert (tmp_path / "S1_t1.mp4").read_bytes() == b"old"
+
+
+def test_omni_duration_whole_seconds_3_to_15():
+    assert OG.duration_s(None) is None and OG.duration_s(3) == "3s" and OG.duration_s("15") == "15s"
+    assert OG.duration_s(6.0) == "6s"
+    for bad in (2, 16, 4.5, "abc", True):
+        with pytest.raises(ValueError):
+            OG.duration_s(bad)
+
+
+def test_omni_main_job_duration_overrides_global(tmp_path, monkeypatch):
+    (tmp_path / "p.png").write_bytes(b"x")
+    (tmp_path / "jobs.json").write_text(json.dumps({"jobs": {"A": {"image": "p.png", "prompt": "P", "duration": 3},
+                                                             "B": {"image": "p.png", "prompt": "P"}}}))
+    sent = {}
+    monkeypatch.setattr(OG, "to_jpeg", lambda p: b"jpg")
+    monkeypatch.setattr(OG, "generate", lambda body, key, out, **k: (sent.update({os.path.basename(out): body["response_format"]}), "OK 1s")[1])
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(sys, "argv", ["o", str(tmp_path / "jobs.json"), str(tmp_path), "--duration", "5"])
+    OG.main()
+    assert sent["A.mp4"]["duration"] == "3s" and sent["B.mp4"]["duration"] == "5s"
+
+
+def test_omni_main_rejects_bad_duration_before_any_call(tmp_path, monkeypatch):
+    (tmp_path / "p.png").write_bytes(b"x")
+    (tmp_path / "jobs.json").write_text(json.dumps({"jobs": {"A": {"image": "p.png", "prompt": "P", "duration": 20}}}))
+    monkeypatch.setattr(OG, "generate", lambda *a, **k: pytest.fail("no call with a bad duration"))
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(sys, "argv", ["o", str(tmp_path / "jobs.json"), str(tmp_path)])
+    with pytest.raises(SystemExit, match="A: duration"):
+        OG.main()
 
 
 # ---- lipsync_fal

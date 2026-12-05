@@ -128,10 +128,21 @@ def sound_requests(ep, only=None):
     return out
 
 
+OMNI_PER_S = 0.07         # Gemini Omni 1.2 Flash, 720p, USD per second of clip (list price 2026-12)
+OMNI_DEFAULT_S = 10       # the clip length the model makes, and bills, when a shot has no dur
+
+
 def animate_jobs(ep, only=None):
-    A = ep.data.get("animate", {})
-    return {sid: [j["panel"], A.get("base", "") + j["motion"]] for sid, j in A.get("shots", {}).items()
-            if not only or sid in only}
+    """{shot: {panel, prompt, duration}}; duration is the shot's optional `dur` (whole seconds, 3-15) or None."""
+    A, jobs = ep.data.get("animate", {}), {}
+    for sid, j in A.get("shots", {}).items():
+        if only and sid not in only:
+            continue
+        d = j.get("dur")
+        if d is not None and (isinstance(d, bool) or not isinstance(d, (int, float)) or d != int(d) or not 3 <= d <= 15):
+            raise SystemExit(f"animate.shots.{sid}.dur must be whole seconds from 3 to 15, got {d!r}")
+        jobs[sid] = {"panel": j["panel"], "prompt": A.get("base", "") + j["motion"], "duration": None if d is None else int(d)}
+    return jobs
 
 
 def prompts_dump(ep):
@@ -292,12 +303,14 @@ def run_animate(ep, only=None, takes=1, force=False):
     if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINI_IMAGE_API_KEY")):
         raise SystemExit("set GEMINI_API_KEY first")
     jobs, missing = {}, []
-    for sid, (pid, prompt) in animate_jobs(ep, only).items():
-        img = ep.path("panels_final", f"{pid}.png")
+    for sid, j in animate_jobs(ep, only).items():
+        img = ep.path("panels_final", f"{j['panel']}.png")
         if os.path.exists(img):
-            jobs[sid] = {"image": img, "prompt": prompt}
+            jobs[sid] = {"image": img, "prompt": j["prompt"]}
+            if j["duration"] is not None:
+                jobs[sid]["duration"] = j["duration"]
         else:
-            missing.append(pid)
+            missing.append(j["panel"])
     if missing:
         raise SystemExit(f"promote these panels first (panels final): {sorted(set(missing))}")
     for sid in list(jobs):
@@ -319,14 +332,19 @@ def run_animate(ep, only=None, takes=1, force=False):
     f = ep.path("clips", "_jobs.json")
     json.dump({"base": "", "jobs": jobs}, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     before = {p: os.path.getmtime(p) for p in _clip_files(ep)}
-    print(f"  {len(jobs)} shot(s) x {takes} take(s); billed per second of clip (~$0.10/s, a 6 s clip ~$0.60)")
+    no_dur = sorted(sid for sid, j in jobs.items() if "duration" not in j)
+    if no_dur:
+        print(f"  no dur, so {OMNI_DEFAULT_S} s clips: {', '.join(no_dur)} (set animate.shots.<id>.dur to the shot's length)")
+    asked = takes * sum(j.get("duration", OMNI_DEFAULT_S) for j in jobs.values())
+    print(f"  {len(jobs)} shot(s) x {takes} take(s), {asked} s of clip: about ${asked * OMNI_PER_S:.2f} at 720p "
+          f"(~${OMNI_PER_S:.2f}/s)")
     cw, ch = map(int, ep.video["clip_size"])   # the model defaults to 9:16, so a landscape project must ask for 16:9
     subprocess.run([sys.executable, tool("generating-video-clips", "scripts", "omni_generate.py"), f, ep.path("clips"),
                     "--takes", str(takes), "--aspect", "16:9" if cw > ch else "9:16"])
     new = [p for p in _clip_files(ep) if before.get(p) != os.path.getmtime(p)]
     secs = sum(float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p],
                                     capture_output=True, text=True).stdout or 0) for p in new)
-    print(f"  generated {len(new)} clip(s), {secs:.1f} s: about ${secs * 0.10:.2f}")
+    print(f"  generated {len(new)} clip(s), {secs:.1f} s: about ${secs * OMNI_PER_S:.2f}")
 
 
 def _clip_files(ep):

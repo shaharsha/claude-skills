@@ -1,6 +1,6 @@
-# Gemini Omni Flash 1.1: image to clip
+# Gemini Omni 1.2 Flash: image to clip
 
-`gemini-omni-1.1-flash` through Google's **Interactions API**, with a Google AI Studio key. Verified in 2026-10 across a full animated episode. Inside ElevenLabs Flows the same model is app-only; through Google it is a plain synchronous HTTP call.
+`gemini-omni-1.2-flash` through Google's **Interactions API**, with a Google AI Studio key. It replaced 1.1 (released 2026-11-05); since 2026-12-03 every request to `gemini-omni-1.1-flash` is routed to 1.2 and billed at 1.2 rates. The prompting below was worked out on 1.1 across a full animated episode in 2026-10, and 1.2 calls with it came back as expected in 2026-12. Inside ElevenLabs Flows the model is app-only; through Google it is a plain synchronous HTTP call.
 
 ## Request
 
@@ -10,26 +10,44 @@ x-goog-api-key: $GEMINI_API_KEY
 Content-Type: application/json
 ```
 ```json
-{"model": "gemini-omni-1.1-flash",
+{"model": "gemini-omni-1.2-flash",
  "input": [{"type": "image", "data": "<base64 JPEG, fitted inside 1080x1920>", "mime_type": "image/jpeg"},
            {"type": "text", "text": "<base prompt> + <timeline>"}],
- "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": "720p"},
+ "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "6s"},
  "store": false, "background": false, "stream": false}
 ```
-- The call is synchronous: about 25-35 s, so allow a long timeout (the script uses 900 s).
+- **`duration`** is whole seconds from `"3s"` to `"15s"`. Without it the clip is 10 s, and you pay for 10 s. It wins over any length the prompt states; over 15 s is an invalid-argument error.
+- **`resolution`** is `360p`, `720p` (default), `1080p` or `4k`. 1080p and 4k are upsampled, cost more (see Cost) and take longer.
+- The call is synchronous: about 25-35 s at 720p, so allow a long timeout (the script uses 900 s).
 - The video is at `steps[]` with `type == "model_output"`, then `content[].data`, as a base64 mp4.
-- The output is 720x1280 (9:16) at 24 fps, **with an audio track the model invented**. Mute it: your dialogue comes from TTS.
+- The output is 720x1280 (9:16) at 24 fps for 720p, **always with an audio track the model invented**. Mute it: your dialogue comes from TTS.
 - Retry 429, 500 and 503 with a pause. Never retry a 400 (bad key or bad body) or a 403.
+- No system instructions, temperature or negative-prompt parameter. Put negatives in the prompt: "Do not ...", "No ...".
+- **Rate limits (2026-12, paid tiers only):** Tier 1 is 8 requests a minute and **40 a day**; Tier 2 is 16 and 200; Tier 3 is 40 and 2,000. An episode of 30 shots with retakes does not fit in one Tier 1 day, so check your tier before you plan the batch.
+- **Large outputs:** the video comes back inline as base64. Google says responses over 4 MB (1080p and 4k) should use `"delivery": "uri"` with `"store": true`, then poll the file until `ACTIVE` and download it. The script only does inline delivery; it was checked at 720p (3-5 s clips, 1.5 MB for 3 s).
+- **Inputs Google blocks:** images of certain recognizable people, and in the EEA, Switzerland and the UK, images containing minors. Prompts are evaluated in English; other languages may work but are untested by Google.
+- **No audio inputs.** The API takes no voice or audio references, so in-model lip-sync to your own dialogue is not available; keep lip-sync as a separate step (`references/lipsync.md`).
 
-`scripts/omni_generate.py` does all of this, with takes and skip-existing.
+`scripts/omni_generate.py` does all of this, with takes, skip-existing and `duration`.
+
+### More than one image
+
+A request takes up to 6 reference images, up to 3 per character for up to 2 characters. The model binds each image to its role by its order in `input` and by what the prompt says about it, so name each role in plain words:
+```text
+Use the first image as the starting frame. Use the other images as character references for the woman in the red jacket.
+```
+The `<FIRST_FRAME>` and `<IMAGE_REF_N>` tags from older examples are deprecated; don't use them. `omni_generate.py` sends one image, the starting frame; for character references, add more image items to `input` after it.
 
 ## Prompt anatomy
 
 **Base**, prefixed to every shot:
 ```text
-Bring this still to life as it is: same art style, palette, light and layout, and every character keeps the face, hair, build and clothes they have in it. Natural, fluid movement. Nothing written on screen, no speech bubbles, nobody new, one continuous shot.
+Use this image as the starting frame and bring it to life as it is: same art style, palette, light and layout, and every character keeps the face, hair, build and clothes they have in it. Natural, fluid movement. A single continuous shot, no scene cuts. Nothing written on screen, no speech bubbles, nobody new. No dialogue, no music.
 ```
-**Timeline**, one bracket per beat. The clip runs about as long as the timeline, 4-9 s.
+- **"A single continuous shot, no scene cuts"**: by default the model turns a prompt into a short multi-shot story, with new angles. For a clip that animates one still, ask for one shot.
+- **"No dialogue, no music"**: the model always generates audio. This keeps the track quiet, but mute it downstream anyway.
+
+**Timeline**, one bracket per beat, ending at the clip's `duration` (3-15 s; set the duration, the timeline alone does not decide the length).
 
 Example 1: a two-person dialogue panel (both will be lip-synced):
 ```text
@@ -54,6 +72,10 @@ Each sentence before the timeline answers a failure of an earlier take (see `fai
 
 ## Limits seen
 
+Seen on 1.1 in 2026-10; not yet re-checked one by one on 1.2. Third-party tests of 1.2 (2026-11) add two:
+- **The still is a starting point, not an anchor.** With a prompt about something else, a 1.2 clip opened on the still and then moved to the scene the prompt described (1.1 ignored the still instead). Describe what is in the image, then how it moves.
+- **About one instruction in four gets skipped** in a long prompt, most often a background change or a final camera move. Keep the timeline short and check each beat on the sheet.
+
 - Faces and outfits hold well up to about 8 s. Past that, drift starts.
 - **Drift also starts with framing.** When a clip ends on a closer view of a face than the still had, the model invents detail at the larger size and the face turns rounder and more generic (seen at ~5 s on a photoreal still). Pin the distance: "the camera keeps the same distance; the face never gets larger than in the first frame", or end at the source scale.
 - **Small facial actions can be skipped**, especially in the last beat: "[4-6s] ... a quick wink" never appeared (one test). Give a small action its own beat, not the final one, and look for it on the sheet.
@@ -65,4 +87,4 @@ Each sentence before the timeline answers a failure of an earlier take (see `fai
 
 ## Cost
 
-Google's list price (2026-10) is $17.50 per 1M video output tokens at 5,792 tokens per second of 720p, about **$0.10 per second of video**: a 6 s clip is about $0.60, and there is no free tier. Plan about 1.5 calls per shot for retakes, and check the current pricing page before a large batch.
+Google's list price (2026-12) is $12.00 per 1M video output tokens at 5,792 tokens per second of 720p, about **$0.07 per second of video**, 30% below 1.1's $0.10. A 6 s clip is about $0.42, and a clip with no `duration` is 10 s, about $0.70. Other resolutions: 360p ~$0.023/s, 1080p ~$0.104/s, 4k ~$0.209/s. 360p is a cheap way to test a prompt, but a 720p rerun is a new clip, not the same one. Refused requests are not billed. There is no free tier. Plan about 1.5 calls per shot for retakes, and check the current pricing page (aistudio.google.com/docs/pricing) before a large batch.

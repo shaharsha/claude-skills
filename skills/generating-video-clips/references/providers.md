@@ -1,10 +1,10 @@
 # Video providers: access paths and gates
 
-What it took to reach each model in 2026-10. "Verified" means a real clip came back through that path.
+What it took to reach each model in 2026-10 (Omni re-checked 2026-12). "Verified" means a real clip came back through that path.
 
 | Model | ID / endpoint | Access path | Auth | Gate encountered | Verified | Notes |
 |---|---|---|---|---|---|---|
-| Gemini Omni Flash 1.1 | `gemini-omni-1.1-flash`, `POST /v1beta/interactions` | Google AI Studio | `x-goog-api-key` (an image-scoped key works) | none | **yes, 2026-10** (anime and photoreal stills) | 720p 9:16 or 16:9, any input aspect, ~25-35 s, synchronous; invents an audio track; accepted a still OpenAI's filter refused to vary |
+| Gemini Omni 1.2 Flash | `gemini-omni-1.2-flash`, `POST /v1beta/interactions` | Google AI Studio | `x-goog-api-key` (an image-scoped key works) | none | **yes, 2026-12** (1.1 in 2026-10 on anime and photoreal stills) | 3-15 s via `response_format.duration` (default 10 s); 9:16 or 16:9 at 360p/720p/1080p/4k; up to 6 reference images; ~$0.07/s at 720p; Tier 1 limit 40 requests a day; any input aspect, ~25-35 s, synchronous; always adds an audio track; 1.1 accepted a still OpenAI's filter refused to vary. `gemini-omni-1.1-flash` has routed to 1.2 since 2026-12-03 |
 | Gemini Omni (inside Flows) | - | ElevenLabs Flows | - | app-only, no API | no | use Google directly |
 | Veo 3.1 / Veo 3.1 Fast | Gemini API, image as start frame | Google AI Studio | `x-goog-api-key` | - | no | photoreal stills; check current docs before use |
 | Seedance 2.5 | via ElevenLabs Flows, or ByteDance | ElevenLabs API | `xi-api-key` | Flows gates (below), account approval | no | |
