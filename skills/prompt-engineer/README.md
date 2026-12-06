@@ -78,7 +78,7 @@ There's nothing to run — this is a reference library the agent loads. It fires
 | `references/claude-cost.md` | Anthropic's measured cost playbook for Claude: caching, prompt audits, effort sweeps, budgets, output shape, advisor and orchestrator (read with `claude.md`) |
 | `references/gpt.md` | GPT / OpenAI — current models, GPT-6.2's API changes and prompting, verbosity, reasoning effort, caching, the "stop doing" list |
 | `references/gpt-6.md`, `gpt-hosts.md` | Prompting the GPT-6 models before 6.2 (Terra, Luna, GPT-6 Astra, earlier Sol); host request contracts on Azure / Microsoft Foundry and AWS Bedrock (read with `gpt.md`) |
-| `references/gemini.md` | Gemini / Google incl. Vertex - current models, the Interactions API, thinking levels and cost, thought signatures (incl. Gemini 4 prefix binding), long decode, the Decisions API, caching |
+| `references/gemini.md` | Gemini / Google incl. Vertex - current models, the Interactions API, thinking levels and cost, thought signatures (incl. what Gemini 4 does with edited history), long decode, the Decisions API, caching |
 | `references/gemini-4.md` | Per-model prompting and migration checklists for Gemini 4 Carbon, Neon, Hydrogen and Argon (read with `gemini.md`) |
 | `references/kimi.md` | Kimi / Moonshot — K3.1 Pro's always-on thinking, fixed sampling, `reasoning_content` replay, MFJS tool schemas, host differences |
 | `references/grok.md` | Grok / xAI — Grok 4.7's encrypted reasoning, sampling values (required on xAI's API, rejected by Bedrock Converse), server-side tools (web/X search), caching keys, compaction |
