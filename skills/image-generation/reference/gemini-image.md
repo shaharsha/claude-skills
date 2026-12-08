@@ -197,7 +197,7 @@ Pro is the best-in-class model for text in images — ~94% character accuracy on
 
 ### Hebrew / Arabic / RTL
 
-**Known weak spot.** Hebrew is not on Google's best-performance language list for these models. Put Hebrew text on GPT Image 2.5 instead; if the image must come from Gemini, use the two-stage workflow (text-free image + composite text). Google's own tip for any in-image text: generate the text first, then ask for the image with that text. See [hebrew-rtl.md](hebrew-rtl.md).
+**Known weak spot.** Hebrew is not on Google's best-performance language list for these models. Put Hebrew text on GPT Image instead; if the image must come from Gemini, use the two-stage workflow (text-free image + composite text). Google's own tip for any in-image text: generate the text first, then ask for the image with that text. See [hebrew-rtl.md](hebrew-rtl.md).
 
 ## Output controls
 
@@ -252,7 +252,7 @@ Token rates: Flash $0.50/M input · $60/M output. Pro $2/M input · $120/M outpu
 1. **No transparent backgrounds.** Generate on white, post-process.
 2. **Negative prompts backfire.** Use positive framing only.
 3. **Small text fidelity degrades** (<16pt rendered). Compose small text in post.
-4. **Arabic/Hebrew RTL shaping is unreliable** (Hebrew isn't on the best-performance list). Put Hebrew text on GPT Image 2.5, or use the text-free + composite workflow. See [hebrew-rtl.md](hebrew-rtl.md).
+4. **Arabic/Hebrew RTL shaping is unreliable** (Hebrew isn't on the best-performance list). Put Hebrew text on GPT Image, or use the text-free + composite workflow. See [hebrew-rtl.md](hebrew-rtl.md).
 5. **Aspect ratio comes from `imageConfig.aspectRatio`.** Text in the prompt doesn't set it.
 6. **Character consistency drifts past 5 people** (Pro's documented limit).
 7. **Grammar in translations can break** on long passages. For translated marketing copy, translate manually and quote the final text.

@@ -1,6 +1,6 @@
 ---
 name: image-generation
-description: Generate logos, icons, UI mockups, hero images, product shots, and other design assets using OpenAI GPT Image 2.5 (Sunburst, Flare) or Google Gemini (Nano Banana 2, Nano Banana Pro, Nano Banana 2 Lite). Use whenever the user asks to create, design, generate, mock up, render, or illustrate a visual asset, needs a transparent PNG, or asks for image prompt engineering. Picks the right model and quality for the job, writes a model-specific prompt following the official prompting rules of each provider, calls the API, and saves the image to disk. Also use when turning photos of real people into consistent cartoon or anime characters, when drawing scenes with several recurring characters (only one appears, names get swapped, subtitles show up), or when a phone or tablet screen renders from behind.
+description: Generate logos, icons, UI mockups, hero images, product shots, and other design assets using OpenAI GPT Image 2.6 and 2.5 (Sunburst, Flare) or Google Gemini (Nano Banana 2, Nano Banana Pro, Nano Banana 2 Lite). Use whenever the user asks to create, design, generate, mock up, render, or illustrate a visual asset, needs a transparent PNG, or asks for image prompt engineering. Picks the right model and quality for the job, writes a model-specific prompt following the official prompting rules of each provider, calls the API, and saves the image to disk. Also use when turning photos of real people into consistent cartoon or anime characters, when drawing scenes with several recurring characters (only one appears, names get swapped, subtitles show up), or when a phone or tablet screen renders from behind.
 allowed-tools: Read, Write, Bash, WebFetch
 ---
 
@@ -10,36 +10,42 @@ Two model families, three jobs.
 
 ## Models covered
 
-| Model ID | Family | Use for | Cost (1024×1536, measured 2026-10-02) |
+| Model ID | Family | Use for | Cost (1024×1024, measured 2026-12-08) |
 |---|---|---|---|
-| `gpt-image-2.5-sunburst` | OpenAI (Images 2.5, 2026-09-08) | **Default.** Anything that may ship. #1 on every major leaderboard (generation, editing, text rendering, portraits) | `max` ≈ $0.165, ~90 s · `high` ≈ $0.041, ~35 s |
-| `gpt-image-2.5-flare` | OpenAI (Images 2.5) | **Quick drafts** — exploring directions, testing a prompt. Same prompts as Sunburst, ~2× faster | `medium` ≈ $0.01, ~15 s |
+| `gpt-image-2.6-sunburst` | OpenAI (Images 2.6, 2026-11-04) | **Default.** Anything that may ship. #1 on Artificial Analysis text-to-image at `max` | `max` ≈ $0.21, ~90 s · `high` ≈ $0.053, ~30 s |
+| `gpt-image-2.6-flare` | OpenAI (Images 2.6) | **Fast finals.** At `max` it ties 2.5 Sunburst `max` on Artificial Analysis, same price, a third of the time | `max` ≈ $0.21, ~30 s |
+| `gpt-image-2.5-flare` | OpenAI (Images 2.5, 2026-09-08) | **Quick drafts** — exploring directions, testing a prompt. Same prompts as Sunburst | `medium` ≈ $0.013, ~12 s |
 | `gemini-3-pro-image` | Google (Nano Banana Pro) | Close-up natural skin/hair when votes and reviewers disagree; up to 14 references | $0.134 (1K/2K) · $0.24 (4K) |
 | `gemini-3.1-flash-image` | Google (Nano Banana 2) | Extreme aspect ratios (1:4…8:1), image-search grounding | $0.067 (1K) |
 | `gemini-3.1-flash-lite-image` | Google (Nano Banana 2 Lite) | Cheapest Gemini exploration; 1K only, returns JPEG | $0.034 |
 
-`gpt-image-2` still works (not deprecated) but is a step below both 2.5 models. The Gemini `*-preview` IDs and all Imagen models are **shut down** — the scripts refuse them.
+`gpt-image-2.5-sunburst` still works (not deprecated) and still tops Arena, where 2.6 is only tested at `medium`. `gpt-image-2` shuts down 2027-02-10. The Gemini `*-preview` IDs and all Imagen models are **shut down** — the scripts refuse them.
 
 ## The three jobs of this skill
 
 1. **Pick the model and the quality** for the asset. See [reference/model-selection.md](reference/model-selection.md).
 2. **Write the prompt** following the model's house rules. **The two providers want opposite things:**
-   - **OpenAI GPT Image 2.5** wants labeled sections (scene / subject / details / constraints), exact text in quotes, and accepts inline exclusions ("no extra text, no watermarks"). Read [reference/openai-gpt-image.md](reference/openai-gpt-image.md).
+   - **OpenAI GPT Image** wants labeled sections (scene / subject / details / constraints), exact text in quotes, and accepts inline exclusions ("no extra text, no watermarks"). Read [reference/openai-gpt-image.md](reference/openai-gpt-image.md).
    - **Gemini** wants narrative paragraphs, **negative phrasing backfires** (rewrite "no people" as "empty street"), aspect ratio goes in `imageConfig`. Read [reference/gemini-image.md](reference/gemini-image.md).
 3. **Run the API** via the bundled scripts. See [scripts/README.md](scripts/README.md).
 
-## Quality on 2.5 — the trap
+## Quality on 2.5 and 2.6 — the trap
 
-**The 2.5 quality ladder was re-cut.** At the same size, 2.5 `high` buys about the output tokens of gpt-image-2 `medium`; 2.5 `max` buys what gpt-image-2 `high` did (measured: Sunburst 1024×1536 `high` = 1,372 output tokens, `max` = 5,488). Copying "quality=high" from old habits silently ships a medium-detail image.
+**The quality ladder was re-cut in 2.5 and 2.6 keeps it.** At the same size, `high` buys about the output tokens of gpt-image-2 `medium`; `max` buys what gpt-image-2 `high` did (measured 1024×1024: `high` = 1,756 output tokens, `max` = 7,024 on 2.5 Sunburst, 2.6 Sunburst and 2.6 Flare alike). Copying "quality=high" from old habits silently ships a medium-detail image.
 
-**Promote drafts with an edit, not a re-roll.** Every fresh generation composes a new image, so re-running an approved draft's prompt at `max` gives you a *different* picture. Instead, pass the chosen draft as a reference to a Sunburst `max` edit that changes only rendering quality and preserves everything else. Verified 2026-10-02: a Flare `medium` poster promoted this way kept its composition, people, poses, colors and Hebrew text, and gained texture and detail ($0.18, 85 s).
+**Drafts stay on 2.5 Flare.** 2.6 bills more at the low rungs: Flare `medium` was 1,449 tokens on 2.6 against 439 on 2.5 (3.3×) for the same prompt. `max` and `high` cost the same on both.
+
+**`complexity` (2.6 only)** sets how much the model plans before rendering: `low`, `medium`, or `high` (the default when omitted). It is free and doesn't change the token bill. Leave it at the default; try `--complexity low` for a one-detail edit that should leave the rest alone.
+
+**Promote drafts with an edit, not a re-roll.** Every fresh generation composes a new image, so re-running an approved draft's prompt at `max` gives you a *different* picture. Instead, pass the chosen draft as a reference to a Sunburst `max` edit (the script default, now 2.6) that changes only rendering quality and preserves everything else. Verified 2026-10-02: a Flare `medium` poster promoted this way kept its composition, people, poses, colors and Hebrew text, and gained texture and detail ($0.18, 85 s).
 
 | Stage | Model + quality | Why |
 |---|---|---|
-| Explore directions, test a prompt | Flare `medium` (`--draft`) | ~1¢ and ~15 s, so 6 directions cost less than one final |
-| Promote the chosen draft | Sunburst `max` edit with `--ref <draft>` and the promote prompt in `reference/openai-gpt-image.md` | Keeps the look the user picked, adds full detail |
-| A final straight from a locked prompt | Sunburst `max` (the script default) | Full detail; ~90 s, ~$0.17 |
-| Sunburst when time matters more than fine detail | Sunburst `high` | A quarter of the tokens, ~35 s |
+| Explore directions, test a prompt | 2.5 Flare `medium` (`--draft`) | ~1¢ and ~12 s, so 6 directions cost less than one final |
+| Promote the chosen draft | 2.6 Sunburst `max` edit with `--ref <draft>` and the promote prompt in `reference/openai-gpt-image.md` | Keeps the look the user picked, adds full detail |
+| A final straight from a locked prompt | 2.6 Sunburst `max` (the script default) | Full detail; ~90 s, ~$0.21 at 1024² |
+| A full-detail final when time matters | 2.6 Flare `max` (`--model gpt-image-2.6-flare`) | Same price as Sunburst `max`, ~30 s; ties 2.5 Sunburst `max` on Artificial Analysis |
+| Cheaper when fine detail matters less | 2.6 Sunburst `high` (`--quality high`) | A quarter of the tokens, ~30 s |
 
 Never use `auto` — it lands on different budgets for identical calls.
 
@@ -47,11 +53,11 @@ Never use `auto` — it lands on different budgets for identical calls.
 
 ```
 Exploring directions / "a few quick options" / testing whether a prompt works?
-  YES → Flare medium (--draft). Promote the user's pick with a Sunburst max edit (--ref <draft>).
+  YES → 2.5 Flare medium (--draft). Promote the user's pick with a Sunburst max edit (--ref <draft>).
   NO  ↓
 
 Close-up photoreal human face where skin texture is the point?
-  YES → Sunburst max first (it leads the portrait votes); if skin reads over-sharpened on zoom,
+  YES → Sunburst max first; if skin reads over-sharpened on zoom,
         compare with gemini-3-pro-image 4K and let the human pick.
   NO  ↓
 
@@ -59,8 +65,9 @@ Ultra-wide/tall banner beyond 3:1 (1:4, 4:1, 1:8, 8:1)?
   YES → gemini-3.1-flash-image (GPT Image caps at 3:1).
   NO  ↓
 
-Everything else → Sunburst at quality=max.
-  └── Transparent PNG? Native: --background transparent (png/webp). No rembg needed.
+Everything else → 2.6 Sunburst at quality=max (the script default).
+  ├── Transparent PNG? Native: --background transparent (png/webp). No rembg needed.
+  └── Editable SVG logo or a short looping GIF? 2.6 does both: --output-format svg|gif.
 ```
 
 Full decision tree per asset type: [reference/model-selection.md](reference/model-selection.md).
@@ -69,8 +76,8 @@ Full decision tree per asset type: [reference/model-selection.md](reference/mode
 
 1. **Confirm scope.** Asset type, brand context, color/style direction, target aspect ratio + size, where to save. If the request already says, proceed.
 2. **Pick model and quality.** Use the rule above; explain the choice in one sentence.
-3. **Read the model-specific reference** — `reference/openai-gpt-image.md` or `reference/gemini-image.md`. Don't write from memory: the two providers want opposite prompt structures, and the 2.5 guidance changed several gpt-image-2 habits.
-4. **Transparent background?** On GPT Image 2.5 it's native. Read [reference/transparent-backgrounds.md](reference/transparent-backgrounds.md) only for Gemini outputs or for cutting an existing image.
+3. **Read the model-specific reference** — `reference/openai-gpt-image.md` or `reference/gemini-image.md`. Don't write from memory: the two providers want opposite prompt structures, and the 2.5/2.6 guidance changed several gpt-image-2 habits.
+4. **Transparent background?** On GPT Image 2.5 and 2.6 it's native. Read [reference/transparent-backgrounds.md](reference/transparent-backgrounds.md) only for Gemini outputs or for cutting an existing image.
 5. **Open the matching template** in `templates/` and fill in the placeholders.
 6. **Hebrew or RTL text in the image?** Read [reference/hebrew-rtl.md](reference/hebrew-rtl.md) first.
 7. **Show the prompt to the user before calling the API** unless they said "just do it." One prompt review prevents most expensive regenerations.
@@ -156,21 +163,21 @@ The agent's job is to drive the image to "good enough to ship" *before* asking t
 
 ### Mechanics by model
 
-- **GPT Image 2.5 edits** go through `/v1/images/edits` via `scripts/openai-image.sh --ref <image>` (up to 16 references). Without a mask the whole canvas is regenerated each turn, so drift accumulates — **restate every earlier change and every preserved detail on each turn**, not just the new request. If a region must stay pixel-identical, composite the approved edit into the original instead of hoping the prompt holds it.
+- **GPT Image 2.5/2.6 edits** go through `/v1/images/edits` via `scripts/openai-image.sh --ref <image>` (up to 16 references). To point at the region to change, draw on a transparent overlay the size of the first reference and pass it with `--markup overlay.png`. Without a mask the whole canvas is regenerated each turn, so drift accumulates — **restate every earlier change and every preserved detail on each turn**, not just the new request. If a region must stay pixel-identical, composite the approved edit into the original instead of hoping the prompt holds it.
 - **Gemini multi-turn editing:** `scripts/gemini-image.sh --ref <previous-output> --prompt "change X, keep Y"`, always ending with "Keep everything else in the image exactly the same — composition, lighting, colors, all other elements."
 - **Drift discipline.** After 3 unsuccessful iterations on the same image, switch strategy: rewrite the base prompt, or change models.
 
 ## Pricing
 
-GPT Image 2, 2.5 Flare and 2.5 Sunburst share token rates ($30/1M image output, $8/1M image input, $5/1M text input; Batch API halves them), but tokens per image differ by quality, size and model — so read the cost the script prints rather than assuming. Gemini is priced per image. Full table and worked scenarios: [reference/pricing.md](reference/pricing.md).
+GPT Image 2, 2.5 and 2.6 (Flare and Sunburst) share token rates ($30/1M image output, $8/1M image input, $5/1M text input; Batch API halves them), but tokens per image differ by quality, size and model — so read the cost the script prints rather than assuming. Gemini is priced per image. Full table and worked scenarios: [reference/pricing.md](reference/pricing.md).
 
 ## Hebrew / RTL
 
-Sunburst and Flare both rendered a Hebrew headline correctly in a 2026-10-02 test (right letters, right order, right direction, alongside English and a badge). Try direct rendering first; fall back to the composite workflow for long Hebrew lines or a required licensed typeface. Hebrew is **not** on Google's best-performance language list for Gemini image models — prefer GPT Image for Hebrew text. See [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
+2.5 Sunburst and Flare rendered a Hebrew headline correctly in a 2026-10-02 test (right letters, right order, right direction, alongside English and a badge). Try direct rendering first; fall back to the composite workflow for long Hebrew lines or a required licensed typeface. Hebrew is **not** on Google's best-performance language list for Gemini image models — prefer GPT Image for Hebrew text. See [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
 
 ## When NOT to use this skill
 
-- The user wants editable vector files (SVG with paths). These models output rasters; use the `brand-assets` skill, or Recraft V4.1 Vector (`recraftv4_1_vector`, native SVG, not wired into these scripts).
+- The user wants a full vector brand system (logo variants, favicons, tokens). 2.6 can return one SVG per call (`--output-format svg`, needs OpenAI project access); for a whole system use the `brand-assets` skill, or Recraft V4.1 Vector (`recraftv4_1_vector`, not wired into these scripts).
 - The user wants exact pixel dimensions outside the supported sizes (e.g. 1200×630). Generate at the closest supported aspect, then crop/resize.
 - The user wants a real-world photo of a specific real person. Both providers refuse or produce inaccurate likenesses, and there are policy issues.
 - The user wants general "AI art" without a design brief — point them to ChatGPT or the Gemini app; this skill is tuned for design work.

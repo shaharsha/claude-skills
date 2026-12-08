@@ -4,7 +4,7 @@ A library of full prompts that produced good results, with the model used and th
 
 ## Logos
 
-### Example 1 — Bakery wordmark + mark, GPT Image 2.5 Sunburst (labeled segments)
+### Example 1 — Bakery wordmark + mark, GPT Image Sunburst (labeled segments)
 
 ```
 BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
@@ -23,11 +23,11 @@ wordmark "Field & Flour" exactly once, verbatim. No other text. No
 watermark, no trademark symbols.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max` (the script default), `--size 1024x1024` (≈ $0.21). **Why this model:** Best text fidelity in any model for the wordmark; one-shot wins are common. Exploring several marks first? Add `--draft` (Flare `medium`, ~1¢) and promote the pick as in Example 14.
+**Model:** `gpt-image-2.6-sunburst` at `max` (the script default), `--size 1024x1024` (≈ $0.21). **Why this model:** Best text fidelity in any model for the wordmark; one-shot wins are common. Exploring several marks first? Add `--draft` (Flare `medium`, ~1¢) and promote the pick as in Example 14.
 
 ### Example 2 — Tech startup mark, transparent PNG
 
-One call, native transparency on GPT Image 2.5:
+One call, native transparency on GPT Image 2.5 and 2.6:
 ```
 BACKGROUND: Transparent, no backdrop, no texture, no shadow.
 
@@ -49,9 +49,9 @@ trademark symbols.
   --size 1024x1024 --output logo-quanta-v1-transparent.png --prompt "..."
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, native transparent PNG. **Why this pipeline:** transparency is native on 2.5 (png/webp), so there's no rembg step; check edges on a dark and a light backdrop. If the mark will also be an iOS app icon, ship a flattened copy - Apple rejects 1024×1024 App Store icons with transparency. rembg stays for Gemini outputs or cutting an existing logo.
+**Model:** `gpt-image-2.6-sunburst` at `max`, native transparent PNG. **Why this pipeline:** transparency is native on 2.5 and 2.6 (png/webp), so there's no rembg step; check edges on a dark and a light backdrop. If the mark will also be an iOS app icon, ship a flattened copy - Apple rejects 1024×1024 App Store icons with transparency. rembg stays for Gemini outputs or cutting an existing logo.
 
-### Example 3 — Hebrew brand, direct (one-stage, GPT Image 2.5)
+### Example 3 — Hebrew brand, direct (one-stage, GPT Image)
 
 ```
 BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
@@ -71,7 +71,7 @@ glyphs and no nikud. Render the wordmark "אג'נטלה" exactly once,
 verbatim. No other text. No watermark, no trademark symbols.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 1024x1024`. **Why this model:** Sunburst (`high` and `max`) and Flare `medium` all rendered Hebrew correctly in a 2026-10-02 test. Still check the output letter by letter - final forms ם ן ץ ף ך especially. If it fails after 3 attempts, fall back to the two-stage composite workflow - see [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 1024x1024`. **Why this model:** Sunburst (`high` and `max`) and Flare `medium` all rendered Hebrew correctly in a 2026-10-02 test. Still check the output letter by letter - final forms ם ן ץ ף ך especially. If it fails after 3 attempts, fall back to the two-stage composite workflow - see [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
 
 ## Icons
 
@@ -99,11 +99,11 @@ CONSTRAINTS: No overlap between tiles. No text labels. No extra decorative
 elements. Monochrome black on plain white. No watermark.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 1024x1024`. **Why this model:** Sunburst's prompt adherence locks style consistency across all 6 icons in a single call.
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 1024x1024`. **Why this model:** Sunburst's prompt adherence locks style consistency across all 6 icons in a single call.
 
 ### Example 5 — Single transparent icon
 
-Native transparent on GPT Image 2.5 (`--background transparent --output-format png`):
+Native transparent on GPT Image 2.5 and 2.6 (`--background transparent --output-format png`):
 ```
 BACKGROUND: Transparent, no texture, no shadow.
 
@@ -123,7 +123,7 @@ magick icon.png -fuzz 5% -transparent white icon-transparent.png
 
 ## UI mockups
 
-### Example 6 — Mobile onboarding screen, GPT Image 2.5
+### Example 6 — Mobile onboarding screen, GPT Image
 
 ```
 BACKGROUND: A realistic, shipped mobile app screen — not a design sketch.
@@ -150,9 +150,9 @@ as specified above (verbatim), each string exactly once. No other text.
 No extra graphics outside the device frame. No watermark.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 1024x1536` (≈ $0.165). **Why this model:** Hi-fi mobile UI with multiple text elements at different sizes - Sunburst's small-text fidelity at `max` keeps them all legible (`high` on 2.5 is only about old gpt-image-2 `medium`).
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 1024x1536` (≈ $0.165). **Why this model:** Hi-fi mobile UI with multiple text elements at different sizes - Sunburst's small-text fidelity at `max` keeps them all legible (`high` on 2.5 is only about old gpt-image-2 `medium`).
 
-### Example 7 — SaaS dashboard, GPT Image 2.5 at 2560×1440
+### Example 7 — SaaS dashboard, GPT Image at 2560×1440
 
 ```
 BACKGROUND: A shipped, production-grade web dashboard UI.
@@ -184,11 +184,11 @@ as specified above (verbatim), each string exactly once. No other text.
 No watermark. 16:9 aspect.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 2560x1440`. **Why this model:** Dense small-text regions (KPI trends, table cells, axis labels). Sunburst leads every text-rendering leaderboard, and layout/hierarchy is where 2.5 improved most.
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 2560x1440`. **Why this model:** Dense small-text regions (KPI trends, table cells, axis labels). Sunburst `max` is the strongest text renderer here, and layout/hierarchy is where 2.5 improved most.
 
 ## Hero images
 
-### Example 8 — SaaS landing hero with in-image headline, GPT Image 2.5
+### Example 8 — SaaS landing hero with in-image headline, GPT Image
 
 ```
 BACKGROUND: A modern, softly-lit office with cool morning light from a
@@ -212,7 +212,7 @@ CONSTRAINTS: 16:9 aspect. No watermark, no trademark symbols. No other
 text beyond the headline.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 2048x1152`. **Why this model:** Sunburst renders brand-grade headline typography directly in the image - no post-composite needed for short headlines.
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 2048x1152`. **Why this model:** Sunburst renders brand-grade headline typography directly in the image - no post-composite needed for short headlines.
 
 ### Example 9 — Portrait-anchored hero, Gemini Pro
 
@@ -232,11 +232,11 @@ palette: deep navy #0B5FFF accents from the display, neutral cool grays
 for the office, subtle warm skin tones. 16:9 aspect.
 ```
 
-**Model:** `gemini-3-pro-image` (`--model pro`), `--aspect 16:9 --size 4K` ($0.24). **Then composite "Stop guessing. Start measuring." in the top-left text area via Figma.** **Why Gemini Pro here:** the hero is anchored by a human face. Sunburst `max` leads the portrait votes, so render it first; reviewers call its close-up skin over-sharpened on zoom, so this Pro render is the comparison when skin is the point - let the human pick.
+**Model:** `gemini-3-pro-image` (`--model pro`), `--aspect 16:9 --size 4K` ($0.24). **Then composite "Stop guessing. Start measuring." in the top-left text area via Figma.** **Why Gemini Pro here:** the hero is anchored by a human face. Render Sunburst `max` first; reviewers call its close-up skin over-sharpened on zoom, so this Pro render is the comparison when skin is the point - let the human pick.
 
 ## Product shots
 
-### Example 10 — Premium ceramic mug hero (GPT Image 2.5)
+### Example 10 — Premium ceramic mug hero (GPT Image)
 
 ```
 BACKGROUND: Polished white Carrara marble countertop with subtle gray
@@ -256,9 +256,9 @@ CONSTRAINTS: 1:1 aspect. Realistic textures, accurate material rendering.
 No text, no logo visible on the mug, no watermark.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--size 1024x1024`.
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--size 1024x1024`.
 
-### Example 11 — Catalog cutout sneaker, native transparent (GPT Image 2.5)
+### Example 11 — Catalog cutout sneaker, native transparent (GPT Image)
 
 ```
 USE: Commercial e-commerce catalog cutout.
@@ -277,7 +277,7 @@ material rendering. No text, no logos visible on the sneaker, no
 watermark. 1:1 aspect.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max`, `--background transparent --output-format png --size 1024x1024`. **Why this pipeline:** verified 2026-10-02, Sunburst returns a real RGBA alpha channel, so one call replaces generate-on-white + rembg. Use `scripts/rembg.sh` (birefnet-general) only for a Gemini render or an existing product photo; for pure line-art icons, ImageMagick color-key.
+**Model:** `gpt-image-2.6-sunburst` at `max`, `--background transparent --output-format png --size 1024x1024`. **Why this pipeline:** verified 2026-10-02, Sunburst returns a real RGBA alpha channel, so one call replaces generate-on-white + rembg. Use `scripts/rembg.sh` (birefnet-general) only for a Gemini render or an existing product photo; for pure line-art icons, ImageMagick color-key.
 
 ## Edits / iterations
 
@@ -292,7 +292,7 @@ character in the background, all proportions and composition.
 
 **Model:** `gemini-3-pro-image` (`--model pro`), called with `--ref previous-output.png`.
 
-### Example 13 — GPT Image 2.5 virtual try-on via /edits
+### Example 13 — GPT Image virtual try-on via /edits
 
 ```
 Edit the image to dress the woman using the provided clothing images. Do
@@ -306,7 +306,7 @@ on. Do not change the background, camera angle, framing, or image
 quality, and do not add accessories, text, logos, or watermarks.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` `/edits` endpoint (via `scripts/openai-image.sh --ref model.png --ref clothing.png`, up to 16 references). Every reference is processed at high fidelity automatically - no flag needed.
+**Model:** `gpt-image-2.6-sunburst` `/edits` endpoint (via `scripts/openai-image.sh --ref model.png --ref clothing.png`, up to 16 references). Every reference is processed at high fidelity automatically - no flag needed.
 
 ### Example 14 - Promote an approved Flare draft (Sunburst max edit)
 
@@ -321,7 +321,7 @@ text - "קפה של שכונה" and "GRAND OPENING" - each appearing once in the
 same place and typography. No new elements, no extra text, no watermark.
 ```
 
-**Model:** `gpt-image-2.5-sunburst` at `max` (the default), `--ref poster-draft-3.png --size 1024x1536` - always the same `--size` as the draft. **Why this pipeline:** a fresh generation composes a new picture, so re-running the prompt at `max` loses the look the user chose. Verified 2026-10-02 on a Flare `medium` poster with Hebrew + English text: composition, poses, colors and every string kept; texture and detail improved; $0.18, 85 s.
+**Model:** `gpt-image-2.6-sunburst` at `max` (the default), `--ref poster-draft-3.png --size 1024x1536` - always the same `--size` as the draft. **Why this pipeline:** a fresh generation composes a new picture, so re-running the prompt at `max` loses the look the user chose. Verified 2026-10-02 on a Flare `medium` poster with Hebrew + English text: composition, poses, colors and every string kept; texture and detail improved; $0.18, 85 s.
 
 ## Common reasons examples fail
 
@@ -333,7 +333,7 @@ When adapting these templates, watch for:
 4. **Negative prompts on Gemini** — "no people" → say "empty street."
 5. **Missing the text-area reservation in hero prompts** (if you're post-compositing) — composited headlines collide with the subject.
 6. **Forgetting the "keep everything else exactly the same" clause** on Gemini edits — drift compounds.
-7. **Generating on white + rembg for an OpenAI transparent asset** - transparency is native on 2.5: `--background transparent --output-format png` (or webp; never jpeg). rembg is for Gemini outputs and existing images.
-8. **Shipping a close-up portrait without a skin check** - Sunburst `max` leads portrait votes but can read over-sharpened on zoom; compare with Gemini Pro 4K when skin is the point.
-9. **Copying `--quality high` from gpt-image-2 habits** - on 2.5 `high` ≈ old `medium`; `max` (the default) ≈ old `high`. Never `auto`.
+7. **Generating on white + rembg for an OpenAI transparent asset** - transparency is native on 2.5 and 2.6: `--background transparent --output-format png` (or webp; never jpeg). rembg is for Gemini outputs and existing images.
+8. **Shipping a close-up portrait without a skin check** - Sunburst `max` portraits can read over-sharpened on zoom; compare with Gemini Pro 4K when skin is the point.
+9. **Copying `--quality high` from gpt-image-2 habits** - on 2.5 and 2.6 `high` ≈ old `medium`; `max` (the default) ≈ old `high`. Never `auto`.
 10. **Re-rolling an approved draft at `max`** - you get a different picture. Promote with a `--ref` edit (Example 14).

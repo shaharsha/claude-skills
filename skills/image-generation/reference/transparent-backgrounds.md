@@ -1,6 +1,6 @@
 # Transparent backgrounds
 
-**On GPT Image 2.5 (Sunburst and Flare), transparency is native.** Pass `--background transparent` with `--output-format png` (or webp) and the API returns an RGBA image — verified 2026-10-02 on Sunburst (alpha 0-254, a real cutout). No backdrop prompt, no post-processing. On `gpt-image-2` the same flag is a preview feature reported to fail intermittently; prefer a 2.5 model.
+**On GPT Image 2.5 and 2.6 (Sunburst and Flare), transparency is native.** Pass `--background transparent` with `--output-format png` (or webp) and the API returns an RGBA image — verified 2026-10-02 on 2.5 Sunburst and 2026-12-08 on 2.6 Flare (alpha 0-254, a real cutout). No backdrop prompt, no post-processing. On `gpt-image-2` the same flag is a preview feature reported to fail intermittently; prefer a 2.6 or 2.5 model.
 
 ```bash
 ./scripts/openai-image.sh --background transparent --output-format png --size 1024x1024 \

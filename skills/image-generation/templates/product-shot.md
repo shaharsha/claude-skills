@@ -1,8 +1,8 @@
 # Product photography template
 
 **Default model:**
-- `gpt-image-2.5-sunburst` at `quality=max` (the script default) for object hero shots and catalog work — best composition, prompt adherence, color accuracy, and it can render in-image product text or labels if needed. Transparent catalog cutouts are native: `--background transparent --output-format png`.
-- Lifestyle photography with a human model holding/wearing the product: Sunburst `max` first (it leads the portrait votes); when skin is the point and Sunburst's reads over-sharpened on zoom, compare with **Gemini Pro 4K** and let the human pick.
+- `gpt-image-2.6-sunburst` at `quality=max` (the script default) for object hero shots and catalog work — best composition, prompt adherence, color accuracy, and it can render in-image product text or labels if needed. Transparent catalog cutouts are native: `--background transparent --output-format png`.
+- Lifestyle photography with a human model holding/wearing the product: Sunburst `max` first; when skin is the point and Sunburst's reads over-sharpened on zoom, compare with **Gemini Pro 4K** and let the human pick.
 - `gpt-image-2.5-flare` at `medium` (`--draft`, ~1¢) for lighting / angle exploration; Gemini Lite (`--model lite`, $0.034) is an alternative cheap tier.
 
 ## Required inputs
@@ -15,9 +15,9 @@
 - Lens / aperture vibe (85mm portrait / 50mm standard / 100mm macro / wide)
 - Color grade (warm / cool / neutral / brand palette)
 - Aspect ratio (1:1 catalog / 4:5 social / 16:9 banner / 3:4 magazine)
-- Transparent output needed? → native on GPT Image 2.5 (`--background transparent`); rembg only for Gemini outputs or existing photos
+- Transparent output needed? → native on GPT Image 2.5 and 2.6 (`--background transparent`); rembg only for Gemini outputs or existing photos
 
-## GPT Image 2.5 variant (labeled) — DEFAULT
+## GPT Image variant (labeled) — DEFAULT
 
 ```
 BACKGROUND: [SURFACE/ENVIRONMENT — e.g., "polished white Carrara marble
@@ -52,7 +52,7 @@ A lifestyle [SHOT TYPE] photograph of [PRODUCT WITH DETAIL], [PRESENTATION
 
 **Run with:** `--model pro --aspect 1:1 --size 4K` (`gemini-3-pro-image`, $0.24 at 4K; or target aspect).
 
-## Transparent catalog cutouts — native on GPT Image 2.5
+## Transparent catalog cutouts — native on GPT Image 2.5 and 2.6
 
 1. Generate directly with a transparent background:
    ```
@@ -73,7 +73,7 @@ A lifestyle [SHOT TYPE] photograph of [PRODUCT WITH DETAIL], [PRESENTATION
 
 ## Filled examples
 
-### Hero shot — premium ceramic mug (GPT Image 2.5)
+### Hero shot — premium ceramic mug (GPT Image)
 
 **Brief:** Matte black ceramic coffee mug, hero shot. Marble countertop, warm studio light, shallow depth of field. 1:1 catalog aspect.
 
@@ -98,7 +98,7 @@ No text, no logo visible on the mug, no watermark.
 
 **Run with:** `--size 1024x1024` (Sunburst `max`, ≈ $0.21).
 
-### Catalog cutout — sneaker (GPT Image 2.5, native transparent)
+### Catalog cutout — sneaker (GPT Image, native transparent)
 
 **Brief:** Sneaker for product catalog, transparent PNG for catalog overlay.
 
@@ -139,7 +139,7 @@ mood. Color palette: warm golden light, deep forest greens, soft moss
 tones, brushed silver accents. 4:5 aspect.
 ```
 
-**Run with:** `--model pro --aspect 4:5 --size 4K`. The same brief also works as a GPT Image 2.5 labeled prompt at `--size 1024x1280` (4:5) - compare the two when photoreal mood matters.
+**Run with:** `--model pro --aspect 4:5 --size 4K`. The same brief also works as a GPT Image labeled prompt at `--size 1024x1280` (4:5) - compare the two when photoreal mood matters.
 
 ### Identity-preserving virtual try-on
 

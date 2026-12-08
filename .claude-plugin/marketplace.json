@@ -65,7 +65,7 @@
     },
     {
       "name": "brand-and-visuals",
-      "description": "Author production-grade brand books, run logo / favicon / icon-pack pipelines, generate AI imagery via GPT Image 2.5 (Sunburst, Flare) and Gemini Nano Banana, and build architecture / flow / system diagrams in Excalidraw",
+      "description": "Author production-grade brand books, run logo / favicon / icon-pack pipelines, generate AI imagery via GPT Image 2.6 (Sunburst, Flare) and Gemini Nano Banana, and build architecture / flow / system diagrams in Excalidraw",
       "source": "./",
       "strict": false,
       "skills": [
@@ -231,7 +231,7 @@
     },
     {
       "name": "image-generation",
-      "description": "Only the image-generation skill. Logos, icons, mockups, and product shots via OpenAI GPT Image 2.5 (Sunburst for finals, Flare for drafts) or Gemini Nano Banana — each prompted in its provider's native grammar, with native transparent PNGs.",
+      "description": "Only the image-generation skill. Logos, icons, mockups, and product shots via OpenAI GPT Image 2.6 (Sunburst for finals; 2.5 Flare for drafts) or Gemini Nano Banana — each prompted in its provider's native grammar, with native transparent PNGs, SVG and looping GIFs.",
       "source": "./",
       "strict": false,
       "skills": [

@@ -1,6 +1,6 @@
 # Mobile UI mockup template
 
-**Default model:** `gpt-image-2.5-sunburst` at `quality=max` (the script default) for hi-fi - best-in-class small-text rendering keeps button labels, headlines, and status-bar elements legible (on 2.5, `high` is only about old gpt-image-2 `medium` and smears small glyphs). `gpt-image-2.5-flare` at `medium` (`--draft`) for exploring layouts; Gemini Flash or Lite for lo-fi wireframes. Gemini Pro only when the UI is anchored by a photoreal human subject (e.g. a photo hero in the top half).
+**Default model:** `gpt-image-2.6-sunburst` at `quality=max` (the script default) for hi-fi - best-in-class small-text rendering keeps button labels, headlines, and status-bar elements legible (on 2.5, `high` is only about old gpt-image-2 `medium` and smears small glyphs). `gpt-image-2.5-flare` at `medium` (`--draft`) for exploring layouts; Gemini Flash or Lite for lo-fi wireframes. Gemini Pro only when the UI is anchored by a photoreal human subject (e.g. a photo hero in the top half).
 
 ## Required inputs
 
@@ -10,9 +10,9 @@
 - Style direction (clean minimal / brutalist / playful / corporate)
 - Color palette (primary + neutral grays, hex codes)
 - Real content for headlines/labels (avoid lorem ipsum — name actual copy)
-- Language — GPT Image 2.5 handles Hebrew/Arabic/CJK directly; see [../reference/hebrew-rtl.md](../reference/hebrew-rtl.md) for nuances.
+- Language — GPT Image 2.5/2.6 handles Hebrew/Arabic/CJK directly; see [../reference/hebrew-rtl.md](../reference/hebrew-rtl.md) for nuances.
 
-## GPT Image 2.5 variant (labeled, shipped-product language) — DEFAULT
+## GPT Image variant (labeled, shipped-product language) — DEFAULT
 
 ```
 BACKGROUND: A realistic, shipped mobile app screen — not a design sketch.
@@ -53,7 +53,7 @@ unstyled phone outline.
 
 **Brief:** Onboarding screen for "Field & Flour" bakery loyalty app. Hero illustration of a baguette + pastries top half, headline "Welcome to Field & Flour", body "Earn a free pastry with every 5 visits.", primary button "Get Started", "Already a member? Sign in" link below.
 
-**GPT Image 2.5 prompt:**
+**GPT Image prompt:**
 ```
 BACKGROUND: A realistic, shipped mobile app screen — not a design sketch.
 
@@ -86,7 +86,7 @@ No extra graphics outside the device frame. No watermark.
 Sunburst (`high`/`max`) and Flare `medium` rendered Hebrew correctly in a 2026-10-02 test, so render directly first and still check every string letter by letter (final forms ם ן ץ ף ך especially). Write the prompt in English, quote Hebrew strings literally, and add an RTL layout clause:
 
 ```
-[Standard GPT Image 2.5 prompt]. The UI is in Hebrew, right-to-left. The
+[Standard GPT Image prompt]. The UI is in Hebrew, right-to-left. The
 headline reads "ברוכים הבאים" (Hebrew, RTL, Heebo Bold). The primary
 button reads "התחל כאן" (Hebrew, RTL). Navigation back arrow is on the
 right side. All icons mirrored appropriately for RTL. Each quoted string

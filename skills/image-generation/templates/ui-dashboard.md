@@ -1,6 +1,6 @@
 # Dashboard / Web UI mockup template
 
-**Default model:** `gpt-image-2.5-sunburst` at `quality=max` (the script default) at custom resolutions up to 2560×1440. Best text rendering for dense tables, KPI cards, chart axis labels, and layout/hierarchy is where 2.5 improved most. Don't drop to `high` for dense text: on 2.5 it is only about old gpt-image-2 `medium`. For 4K retina masters (3840×2160), Sunburst still works, but OpenAI labels everything above 2560×1440 "experimental". Explore layouts with `gpt-image-2.5-flare` at `medium` (`--draft`). Use Gemini Pro 4K only if the dashboard has a prominent photoreal hero image embedded.
+**Default model:** `gpt-image-2.6-sunburst` at `quality=max` (the script default) at custom resolutions up to 2560×1440. Best text rendering for dense tables, KPI cards, chart axis labels, and layout/hierarchy is where 2.5 improved most. Don't drop to `high` for dense text: on 2.5 it is only about old gpt-image-2 `medium`. For 4K retina masters (3840×2160), Sunburst still works, but OpenAI labels everything above 2560×1440 "experimental". Explore layouts with `gpt-image-2.5-flare` at `medium` (`--draft`). Use Gemini Pro 4K only if the dashboard has a prominent photoreal hero image embedded.
 
 ## Required inputs
 
@@ -11,7 +11,7 @@
 - Font family direction (Inter / system sans / etc.)
 - Dark mode or light mode
 
-## GPT Image 2.5 variant (labeled, shipped-product language) — DEFAULT
+## GPT Image variant (labeled, shipped-product language) — DEFAULT
 
 ```
 BACKGROUND: A shipped, production-grade web dashboard UI.
@@ -43,7 +43,7 @@ No watermark. [ASPECT RATIO].
 
 **Brief:** "MetricsCo" SaaS analytics dashboard. Overview screen with active users / MRR / uptime KPIs, a weekly traffic chart, customer table.
 
-**GPT Image 2.5 prompt:**
+**GPT Image prompt:**
 ```
 BACKGROUND: A shipped, production-grade web dashboard UI.
 
@@ -78,7 +78,7 @@ No watermark. 16:9 aspect.
 
 ## Hebrew / RTL dashboard — default is direct
 
-GPT Image 2.5 handles RTL dashboards directly (Hebrew rendered correctly on Sunburst `high`/`max` and Flare `medium` in a 2026-10-02 test). Still check every label letter by letter - final forms ם ן ץ ף ך especially. Specify RTL layout + quote Hebrew strings:
+GPT Image 2.5/2.6 handles RTL dashboards directly (Hebrew rendered correctly on Sunburst `high`/`max` and Flare `medium` in a 2026-10-02 test). Still check every label letter by letter - final forms ם ן ץ ף ך especially. Specify RTL layout + quote Hebrew strings:
 
 ```
 [Standard prompt]. The entire UI is in Hebrew, right-to-left: sidebar on
@@ -96,4 +96,4 @@ See [../reference/hebrew-rtl.md](../reference/hebrew-rtl.md) for nuances.
 - **Real numbers matter.** "12,847" is far more believable than "12,000" or "X,XXX." Specify them.
 - **Specify font family.** "Inter," "system sans-serif," "Helvetica Neue" all render distinctly.
 - **For dark mode**, specify the background hex (e.g., `#0F1419`) and surface hex (e.g., `#1A1F2E`) explicitly.
-- **Above 2560×1440** OpenAI calls 2.5 output "experimental" and results are more variable - if a pass doesn't land, reroll once before rewriting the prompt.
+- **Above 2560×1440** OpenAI calls 2.5 output "experimental" (2.6 drops that warning); results there are more variable - if a pass doesn't land, reroll once before rewriting the prompt.
