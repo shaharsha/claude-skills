@@ -1,6 +1,6 @@
 # Image generation scripts
 
-Three CLI wrappers: two for image generation (OpenAI + Google) and one for local background removal (only needed for Gemini outputs or cutting existing images - GPT Image 2.5 does transparency natively). Designed for use by the parent `image-generation` skill but can be run standalone.
+Three CLI wrappers: two for image generation (OpenAI + Google) and one for local background removal (only needed for Gemini outputs or cutting existing images - GPT Image 2.5 and 2.6 do transparency natively). Designed for use by the parent `image-generation` skill but can be run standalone.
 
 ## Setup
 
@@ -23,9 +23,9 @@ The `rembg.sh` script needs no API key but requires the `rembg` Python CLI insta
 pip install "rembg[cli]" onnxruntime
 ```
 
-## openai-image.sh — GPT Image 2.5 (Sunburst / Flare) and gpt-image-2
+## openai-image.sh — GPT Image 2.6 and 2.5 (Sunburst / Flare) and gpt-image-2
 
-Defaults: `--model gpt-image-2.5-sunburst`, `--quality max`, `--size 1024x1024`, `--background opaque`, `--output-format png`. So a bare call is already a final-quality render.
+Defaults: `--model gpt-image-2.6-sunburst`, `--quality max`, `--size 1024x1024`, `--background opaque`, `--output-format png`. So a bare call is already a final-quality render.
 
 ```bash
 # Final render (Sunburst at max is the default - no --quality flag needed)
@@ -35,6 +35,7 @@ Defaults: `--model gpt-image-2.5-sunburst`, `--quality max`, `--size 1024x1024`,
   --size 1024x1024
 
 # Quick drafts: --draft = --model gpt-image-2.5-flare --quality medium (~15 s, ~1¢ at 1024x1536).
+# 2.5 on purpose: 2.6 Flare bills ~3.3x the tokens at medium.
 # Put --draft AFTER any --model/--quality, since it overrides both.
 ./openai-image.sh \
   --prompt "..." \
@@ -57,7 +58,7 @@ Defaults: `--model gpt-image-2.5-sunburst`, `--quality max`, `--size 1024x1024`,
   --output ./generated-images/dashboard.png \
   --size 2560x1440
 
-# Transparent logo - native on 2.5 (png or webp; jpeg is rejected)
+# Transparent logo - native on 2.5 and 2.6 (png or webp; jpeg is rejected)
 ./openai-image.sh \
   --prompt "Logo brief: ... Transparent background, no drop shadow, no contact shadow." \
   --output ./generated-images/logo-v1-transparent.png \
@@ -71,18 +72,40 @@ Defaults: `--model gpt-image-2.5-sunburst`, `--quality max`, `--size 1024x1024`,
   --output ./generated-images/edited.png \
   --ref ./model.png \
   --ref ./suit.png
+
+# Point at the region to change (2.5/2.6): a transparent PNG overlay the size of the first --ref,
+# with a red circle or arrow on it. --complexity low (2.6) suits one-detail edits.
+./openai-image.sh \
+  --prompt "Replace the circled cup with a tall glass of iced coffee. Change nothing else." \
+  --output ./generated-images/poster-iced.png \
+  --ref ./poster.png --markup ./poster-markup.png --complexity low
+
+# Editable SVG logo (2.6; n=1). A text model writes the SVG from a rendered reference.
+./openai-image.sh \
+  --prompt "Logo for a bakery called 'Field & Flour': a golden loaf above a two-line wordmark, flat colors." \
+  --output ./generated-images/logo.svg \
+  --model gpt-image-2.6-flare --output-format svg --background transparent
+
+# Looping GIF (2.6; n=1): --size is per frame
+./openai-image.sh \
+  --prompt "A paper boat bobbing gently on calm water, seamless loop, flat illustration." \
+  --output ./generated-images/boat.gif \
+  --output-format gif --size 512x512 --frame-count 8 --frame-duration-ms 150
 ```
 
-Every call prints one line to stderr with latency, output tokens and cost, e.g. `  87s · output_tokens=5488 · cost≈$0.165`. Sum these lines to track spend.
+Every call prints one line to stderr with latency, output tokens and cost, e.g. `  87s · output_tokens=7024 · cost≈$0.211`. SVG calls add the author model's tokens, billed at its own rates. Sum these lines to track spend.
 
 **Notes:**
 
-- **`--model`**: `gpt-image-2.5-sunburst` (default; anything that may ship), `gpt-image-2.5-flare` (fast drafts, ~2× faster), `gpt-image-2` (previous generation, not deprecated).
-- **`--quality low|medium|high|xhigh|max|auto`**, default `max`. The 2.5 ladder is re-cut: 2.5 `high` ≈ gpt-image-2 `medium` in output tokens, and 2.5 `max` ≈ gpt-image-2 `high`. `xhigh`/`max` exist only on the 2.5 models (the script rejects them on `gpt-image-2`). Avoid `auto` - it lands on different budgets for identical calls. Measured at 1024×1536: Sunburst `max` ≈ $0.165 (~90 s), Sunburst `high` ≈ $0.041 (~35 s), Flare `medium` ≈ $0.01 (~15 s).
-- **`--background transparent`** is native on 2.5 and needs `--output-format png` or `webp`. On `gpt-image-2` it is a preview feature that fails intermittently; the script warns. See [../reference/transparent-backgrounds.md](../reference/transparent-backgrounds.md).
+- **`--model`**: `gpt-image-2.6-sunburst` (default; anything that may ship), `gpt-image-2.6-flare` (full-detail finals in ~30 s at `max`, same price), `gpt-image-2.5-flare` (drafts via `--draft`), `gpt-image-2.5-sunburst` (previous generation, not deprecated), `gpt-image-2` (shuts down 2027-02-10).
+- **`--quality low|medium|high|xhigh|max|auto`**, default `max`. The 2.5/2.6 ladder is re-cut: `high` ≈ gpt-image-2 `medium` in output tokens, and `max` ≈ gpt-image-2 `high`. `xhigh`/`max` exist only on the 2.5 and 2.6 models (the script rejects them on `gpt-image-2`). Avoid `auto` - it lands on different budgets for identical calls. Measured at 1024×1024: any Sunburst or Flare `max` ≈ $0.21 (2.6 Sunburst ~87 s, 2.6 Flare ~30 s), 2.6 Sunburst `high` ≈ $0.053 (~31 s), 2.5 Flare `medium` ≈ $0.013 (~12 s).
+- **`--complexity low|medium|high`** (2.6 only): planning before rendering; the API uses `high` when omitted. No extra cost.
+- **`--background transparent`** is native on 2.5 and 2.6 and needs `--output-format png`, `webp` or (2.6) `svg`. On `gpt-image-2` it is a preview feature that fails intermittently; the script warns. See [../reference/transparent-backgrounds.md](../reference/transparent-backgrounds.md).
 - **`--ref`** is repeatable up to 16 and switches to `/v1/images/edits`. Number references by role in the prompt ("Image 1 = product, Image 2 = style").
-- `--input-fidelity` is not sent - `gpt-image-2` ignores it and the 2.5 models don't list it; references get high fidelity automatically. The script rejects this flag.
-- Size constraints: each edge ≤ 3840px, both edges multiples of 16, ratio ≤ 3:1, total pixels 655,360–8,294,400; above 2560×1440 is experimental. The script validates these.
+- **`--markup overlay.png`** (edits, 2.5/2.6): a transparent PNG the size of the first `--ref` marking what to change.
+- **`--output-format svg|gif`** (2.6, `n=1`): SVG sends `svg.model` (default `gpt-6.2-astra`; `--svg-model none` omits it for projects without SVG model selection). GIF takes `--frame-count 2-16` and `--frame-duration-ms 20-2000`; `--size` is per frame.
+- `--input-fidelity` is not sent - `gpt-image-2` ignores it and OpenAI says to omit it on 2.5/2.6; references get high fidelity automatically. The script rejects this flag.
+- Size constraints: each edge ≤ 3840px, both edges multiples of 16, ratio ≤ 3:1, total pixels 655,360–8,294,400 (GIF frames: multiples of 16 only); above 2560×1440 is experimental on 2.5. The script validates these.
 - Prompts can run to 32,000 characters. See [../reference/openai-gpt-image.md](../reference/openai-gpt-image.md) for prompt structure.
 
 ## gemini-image.sh — Flash / Pro / Lite

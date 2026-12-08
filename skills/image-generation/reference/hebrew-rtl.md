@@ -1,6 +1,6 @@
 # Hebrew & RTL text in generated images
 
-**GPT Image 2.5 renders Hebrew directly.** Verified 2026-10-02: the same poster prompt (Hebrew headline "קפה של שכונה" + English "GRAND OPENING" + a "20% OFF" badge) came out with correct letters, order and direction on Sunburst `high`, Sunburst `max` and Flare `medium` — and survived a Sunburst `max` draft-promotion edit intact. No published third-party 2.5 Hebrew test exists yet, so the letter-by-letter check below is mandatory, not optional.
+**GPT Image 2.5 and 2.6 render Hebrew directly.** Verified 2026-10-02: the same poster prompt (Hebrew headline "קפה של שכונה" + English "GRAND OPENING" + a "20% OFF" badge) came out with correct letters, order and direction on Sunburst `high`, Sunburst `max` and Flare `medium` — and survived a Sunburst `max` draft-promotion edit intact. Re-verified 2026-12-08 on 2.6 Sunburst `high` and 2.6 Flare `max`: correct on both. No published third-party Hebrew test exists yet, so the letter-by-letter check below is mandatory, not optional.
 
 The default:
 1. Generate directly on Sunburst (`max` for finals; Flare `--draft` while exploring). Quote the Hebrew exactly, say it's right-to-left, specify typography, and say it appears exactly once.
@@ -21,9 +21,9 @@ Read right to left, at 2× zoom:
 ## When to use the direct (one-stage) workflow — default
 
 - **Any Hebrew text ≤ ~30 characters per line** — logos, headlines, buttons, labels.
-- **UI mockups with Hebrew labels** — GPT Image 2.5 renders standard Heebo / Assistant / Rubik letterforms directly.
+- **UI mockups with Hebrew labels** — GPT Image renders standard Heebo / Assistant / Rubik letterforms directly.
 - **Marketing headlines in Hebrew** — Sunburst `max` handles these one-shot most of the time.
-- **Mixed Hebrew + English** — GPT Image 2.5 handles bidi better than any prior model.
+- **Mixed Hebrew + English** — GPT Image 2.5/2.6 handles bidi better than any prior model.
 
 Recipe:
 
@@ -48,7 +48,7 @@ Still use the composite workflow for three specific cases:
 
 | Use case | Why fallback is warranted |
 |---|---|
-| **Brand demands a specific licensed Hebrew typeface** (e.g. FbGalil, Narkiss Block Pro) that GPT Image 2.5 can't match | The model renders generic Heebo/Assistant-style letterforms; it won't match a specific commissioned typeface |
+| **Brand demands a specific licensed Hebrew typeface** (e.g. FbGalil, Narkiss Block Pro) that GPT Image can't match | The model renders generic Heebo/Assistant-style letterforms; it won't match a specific commissioned typeface |
 | **Hebrew text block longer than ~30-40 characters per line** | Any image model degrades on dense long-form text |
 | **First 3 direct attempts showed glyph errors you can't prompt away** | Occasional failures happen; don't burn budget |
 
@@ -119,7 +119,7 @@ img.save("final.png")
 
 If the direct workflow produces junk, look for:
 
-- Letters rendering as lookalike Latin/Cyrillic glyphs (ב → b-shape) — rare on GPT Image 2.5, common on prior models.
+- Letters rendering as lookalike Latin/Cyrillic glyphs (ב → b-shape) — rare on GPT Image 2.5/2.6, common on prior models.
 - Missing final-form letters (ך ם ן ף ץ rendered as their non-final forms).
 - Wrong letter order (read left-to-right instead of right-to-left).
 - Mirrored / disconnected glyphs.
@@ -154,13 +154,13 @@ Default to **Heebo Bold** for UI mockups and **Assistant** for body text — the
 
 When the design has both Hebrew and English (common in Israeli marketing):
 
-- GPT Image 2.5 handles bidi paragraphs well. Quote each block in its own language and specify direction: `"The Hebrew subtitle 'ברוכים הבאים' appears RTL above the English headline 'Welcome home' which appears LTR."`
+- GPT Image 2.5/2.6 handles bidi paragraphs well. Quote each block in its own language and specify direction: `"The Hebrew subtitle 'ברוכים הבאים' appears RTL above the English headline 'Welcome home' which appears LTR."`
 - For the composite fallback, use a **single multilingual font** that supports both scripts (Heebo, Assistant, Rubik all do).
 - Mind the visual weight balance — Hebrew letters tend to look heavier at the same size; bump English up by ~5-10% to match.
 
 ## Logos with Hebrew wordmarks — the brand-safe pipeline
 
-For everyday Hebrew wordmarks, try GPT Image 2.5 direct first:
+For everyday Hebrew wordmarks, try GPT Image direct first:
 
 ```
 SUBJECT: A warm, simple logo for [brand].

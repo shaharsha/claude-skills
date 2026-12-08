@@ -1,6 +1,6 @@
 # Icon set prompt template
 
-**Default model:** `gpt-image-2.5-sunburst` at `quality=max` (the script default) for finals (prompt adherence keeps all icons stylistically locked in a single grid call). `gpt-image-2.5-flare` at `medium` (`--draft`) for exploration; Gemini Lite (`--model lite`) is an alternative cheap tier.
+**Default model:** `gpt-image-2.6-sunburst` at `quality=max` (the script default) for finals (prompt adherence keeps all icons stylistically locked in a single grid call). `gpt-image-2.5-flare` at `medium` (`--draft`) for exploration; Gemini Lite (`--model lite`) is an alternative cheap tier.
 
 ## Required inputs
 
@@ -15,7 +15,7 @@
 
 Generate the entire set in one image as a grid, then slice client-side.
 
-### GPT Image 2.5 variant
+### GPT Image variant
 
 ```
 BACKGROUND: Plain white background, no texture, no shadow.
@@ -62,13 +62,13 @@ Use when you need clean isolated PNGs (e.g., for an iOS app icon set).
    [NEXT SUBJECT]. Isolated on pure white background, centered, 30% padding.
    No text, no watermark.
    ```
-3. GPT Image 2.5 processes every reference at high fidelity automatically - no flag needed.
+3. GPT Image 2.5/2.6 processes every reference at high fidelity automatically - no flag needed.
 
 **Run with:** `--ref path/to/first-icon.png` for each follow-up call.
 
 ## Strategy C — transparent PNGs
 
-**Native on GPT Image 2.5 (default):** run Strategy A or B with `--background transparent --output-format png` (or `webp`) and say "Transparent background, no drop shadow" in CONSTRAINTS instead of "plain white". No post-processing needed. Check edges on a dark and a light backdrop before shipping.
+**Native on GPT Image 2.5 and 2.6 (default):** run Strategy A or B with `--background transparent --output-format png` (or `webp`) and say "Transparent background, no drop shadow" in CONSTRAINTS instead of "plain white". No post-processing needed. Check edges on a dark and a light backdrop before shipping.
 
 **For pure monochrome line art from any source (e.g. an existing white-background grid):** ImageMagick color-key - mathematically perfect alpha, instantaneous.
 ```bash
@@ -88,7 +88,7 @@ See [../reference/transparent-backgrounds.md](../reference/transparent-backgroun
 
 **Brief:** Home, user, settings, search, bell, cart. 2px black stroke, rounded caps, 3×2 grid.
 
-**GPT Image 2.5 prompt:**
+**GPT Image prompt:**
 ```
 BACKGROUND: Plain white background, no texture, no shadow.
 

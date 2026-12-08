@@ -1,45 +1,55 @@
-# OpenAI GPT Image 2.5 (Sunburst, Flare) — operational reference
+# OpenAI GPT Image 2.6 and 2.5 (Sunburst, Flare) — operational reference
 
-Read this before writing any prompt for an OpenAI image model. Primary source: OpenAI's **GPT Image 2.5 prompting guide** (developers.openai.com/api/docs/guides/image-prompting — append `.md` for the raw markdown), which replaced the Cookbook notebook in September 2026. Also: the image-generation guide, the two model pages, and measurements made for this skill on 2026-10-02.
+Read this before writing any prompt for an OpenAI image model. Primary source: OpenAI's **GPT Image 2.6 prompting guide** (developers.openai.com/api/docs/guides/image-prompting — append `.md` for the raw markdown; it was the 2.5 guide until November 2026). Also: the image-generation guide, the model pages, and measurements made for this skill on 2026-10-02 (2.5) and 2026-12-08 (2.6).
 
-**Released 2026-09-08.** Sunburst and Flare took #1 and #2 on Artificial Analysis and Arena for text-to-image, image editing, text rendering and portraits (late Sept 2026), ahead of `gpt-image-2`.
+**2.6 released 2026-11-04, 2.5 on 2026-09-08.** On Artificial Analysis (Dec 2026, all at `max`), 2.6 Sunburst leads text-to-image at 1266 ±14, ahead of 2.6 Flare (1228) and 2.5 Sunburst (1227); on its editing board, MAI-Image-2.7 (1218) and the 2.6 and 2.5 Sunbursts (1211, 1205) overlap within their intervals. Arena (Nov 29) still ranks 2.5 Sunburst first for both generation and editing, but it only tests 2.6 at `medium`.
 
 ## API surface
 
 - **Generate:** `POST https://api.openai.com/v1/images/generations`
-- **Edit / inpaint / combine:** `POST https://api.openai.com/v1/images/edits` (up to 16 reference images; optional mask applies to the first)
-- **Also:** `v1/batch` (half price) and the Responses API `image_generation` tool — where you must set `model` explicitly, because the tool's default is still `gpt-image-1`, which shuts down 2026-10-23.
+- **Edit / inpaint / combine:** `POST https://api.openai.com/v1/images/edits` (up to 16 reference images; an optional mask or markup overlay applies to the first)
+- **Also:** `v1/batch` (half price) and the Responses API `image_generation` tool — set `model` explicitly there. The 2.6 model pages list only the two Images endpoints, so use 2.5 in the Responses tool.
 - **Auth:** `Authorization: Bearer $OPENAI_IMAGE_API_KEY`
 
 | Model ID | Snapshot | Official positioning |
 |---|---|---|
-| `gpt-image-2.5-sunburst` | `gpt-image-2.5-sunburst-2026-09-08` | "Our most capable model for image generation and editing" — the base model, "higher image quality than GPT Image 2", best editing precision |
-| `gpt-image-2.5-flare` | `gpt-image-2.5-flare-2026-09-08` | "Fast, high-quality everyday image generation" — the small model, "image quality comparable to GPT Image 2", ~50% lower latency |
-| `gpt-image-2` | `gpt-image-2-2026-04-21` | Previous generation; not deprecated |
+| `gpt-image-2.6-sunburst` | none dated yet | "Image generation and editing for detailed visual work"; OpenAI's pick when "the image must meet demanding requirements for detail, layout, or edit accuracy" |
+| `gpt-image-2.6-flare` | none dated yet | "Image generation and editing for fast iteration"; OpenAI's pick "if response time matters most" |
+| `gpt-image-2.5-sunburst` | `gpt-image-2.5-sunburst-2026-09-08` | Previous generation; not deprecated |
+| `gpt-image-2.5-flare` | `gpt-image-2.5-flare-2026-09-08` | Previous generation; not deprecated. This skill's draft model |
+| `gpt-image-2` | `gpt-image-2-2026-04-21` | Deprecated; shuts down 2027-02-10 |
 
-**This skill's split:** Sunburst for anything that may ship; Flare for drafts. (OpenAI suggests Flare as most apps' default — this skill favours quality.) **Prompts are identical across the two** — OpenAI's guide uses the same prompts for both, so a prompt tuned on Flare drafts carries over to the Sunburst final unchanged.
+**This skill's split:** 2.6 Sunburst `max` for anything that may ship; 2.6 Flare `max` when a full-detail final must come fast (same price, ~30 s against ~90 s); 2.5 Flare `medium` for drafts, because 2.6 Flare `medium` bills about 3.3× the tokens. **Prompts are identical across all of them** — OpenAI's guide uses the same prompts for both sizes, so a prompt tuned on Flare drafts carries over to the Sunburst final unchanged.
 
-Retiring: `gpt-image-1` (2026-10-23); `gpt-image-1.5`, `gpt-image-1-mini`, `chatgpt-image-latest` (2026-12-01).
+Shut down: `gpt-image-1` (2026-10-23); `gpt-image-1.5`, `gpt-image-1-mini`, `chatgpt-image-latest` (2026-12-01). Next: `gpt-image-2` (2027-02-10).
 
 ## Parameters
 
 | Param | Values | Notes |
 |---|---|---|
-| `quality` | `low` `medium` `high` `xhigh` `max` `auto` | **Re-cut on 2.5 — see below.** `xhigh`/`max` exist only on 2.5. Never `auto`: identical calls land on different budgets. |
-| `size` | any `WxH` | Each edge ≤ 3840 and a multiple of 16; ratio ≤ 3:1; total 655,360–8,294,400 px (max 3840×2160). Above 2560×1440 is "experimental". |
-| `background` | `opaque` `transparent` `auto` | **Transparent is native on 2.5** (png/webp only). Preview on `gpt-image-2`, reported flaky. |
-| `output_format` | `png` `jpeg` `webp` | png for text/line art/transparency. |
+| `quality` | `low` `medium` `high` `xhigh` `max` `auto` | **Re-cut on 2.5, kept on 2.6 (see below).** `xhigh`/`max` exist only on 2.5 and 2.6. Never `auto`: identical calls land on different budgets. |
+| `complexity` | `low` `medium` `high` | **2.6 only.** How much the model plans before rendering; `high` when omitted. Free, and the token bill didn't move in our test. `low` suits one-detail edits; `high` helps dense text and complex layouts but can add latency and unwanted changes. Compare complexity at a fixed quality. |
+| `size` | any `WxH` | Each edge ≤ 3840 and a multiple of 16; ratio ≤ 3:1; total 655,360–8,294,400 px (max 3840×2160). On 2.5, above 2560×1440 is "experimental"; OpenAI drops that warning for 2.6. |
+| `background` | `opaque` `transparent` `auto` | **Transparent is native on 2.5 and 2.6** (png/webp, and svg on 2.6). Preview on `gpt-image-2`, reported flaky. |
+| `output_format` | `png` `jpeg` `webp` `svg` `gif` | png for text/line art/transparency. `svg` and `gif` are 2.6 only, `n=1`, no streaming (see below). |
+| `markup` | file (edits) | 2.5 and 2.6: a transparent PNG the same size as the first input image, with circles, arrows or notes marking what to change. Never with a `mask`. Same token rates as any edit. |
 | `output_compression` | 0-100 | jpeg/webp only. |
 | `n` | 1-10 | Several variants of one prompt in one call. |
 | `moderation` | `auto` `low` | |
 | `stream` + `partial_images` | 0-3 | +100 output tokens per partial. |
-| `input_fidelity` | — | Don't send it: `gpt-image-2` ignores it, 2.5 doesn't list it. References get high fidelity automatically. |
+| `input_fidelity` | — | Don't send it: `gpt-image-2` ignores it, and OpenAI says to omit it on 2.6. References get high fidelity automatically. |
+| `safety_identifier` | string ≤ 128 chars | Replaces the deprecated `user` field for tagging end users. |
 
-No `seed`, no `style`, no reasoning-effort control, no SVG/layers.
+No `seed`, no `style`, no layers.
+
+### SVG and GIF output (2.6)
+
+- **SVG:** the image model renders a reference image (billed at image rates, `quality` controls it), then a text model writes the SVG from it. Projects with SVG model selection must name that model in `svg.model`, or the call fails with `missing_required_parameter`; `scripts/openai-image.sh` sends `gpt-6.2-astra` by default (`--svg-model none` omits it). The script prints the author's tokens separately, because they bill at that text model's rates. Output is static vector XML: no scripts, external resources or embedded rasters. Edits accept a raster reference only. Verified 2026-12-08: two Flare `low` bakery logos came back as clean SVGs with a transparent background in about 75 s; the author used 1,600-2,200 input and 800-2,300 output tokens.
+- **GIF:** `frame_count` 2–16 (default 9), `frame_duration_ms` 20–2000 (default 200). `size` is per frame (`auto` or multiples of 16; 512×512 works) and must fit the model's frame budget. Describe the subject, the motion and the loop in the prompt; to animate from stills, send them as references to the edits endpoint. Verified 2026-12-08: Flare `low` 512×512 with 4 frames gave a looping 4-frame GIF for 555 output tokens (≈ $0.017).
 
 ### The quality ladder was re-cut (the #1 migration trap)
 
-| quality | gpt-image-2 output tokens | 2.5 output tokens |
+| quality | gpt-image-2 output tokens | 2.5 output tokens (2048×1152) |
 |---|---|---|
 | low | 157 | 157 |
 | medium | 1,413 | 367 |
@@ -49,9 +59,21 @@ No `seed`, no `style`, no reasoning-effort control, no SVG/layers.
 
 (2048×1152, from Tosea's measurement against OpenAI's calculator. Confirmed for this skill 2026-10-02 at 1024×1536 on Sunburst: `high` 1,372 tokens / 35 s, `max` 5,488 tokens / 87 s; Flare `medium` 343 tokens / 15 s.)
 
-So **2.5 `max` ≈ gpt-image-2 `high`**, and **2.5 `high` ≈ gpt-image-2 `medium`**. Map old settings up one rung. OpenAI's own advice: "Compare quality levels before rewriting the prompt", and "The same quality label does not imply the same image quality or response time across models."
+**2.6 keeps the top of the ladder and raises the bottom.** Measured 2026-12-08 with one poster prompt:
 
-**Promote a draft with an edit, not a re-roll.** A re-run composes a new image, so drafting at a low tier and re-running the prompt at `max` gives you a different picture. Pass the chosen draft as Image 1 to a Sunburst `max` edit instead:
+| 1024×1024 | 2.5 tokens | 2.6 tokens | 2.6 latency |
+|---|---|---|---|
+| Flare `low` | — | 824 | ~8 s |
+| Flare `medium` | 439 | 1,449 (3.3×) | ~8 s |
+| Sunburst `high` | 1,756 | 1,756 | ~31 s |
+| Sunburst `max` | 7,024 (~110 s) | 7,024 | ~87 s |
+| Flare `max` | — | 7,024 | ~30 s |
+
+At 1024×1536, 2.6 Sunburst `high` (1,372, ~39 s) and 2.6 Flare `max` (5,488, ~31 s) matched 2.5 exactly. So drafts stay on 2.5 Flare `medium`; at `high` and `max` the two versions cost the same.
+
+So **`max` ≈ gpt-image-2 `high`**, and **`high` ≈ gpt-image-2 `medium`**, on both 2.5 and 2.6. Map old settings up one rung. OpenAI's own advice: "Compare quality levels before rewriting the prompt", and "The same quality label does not imply the same image quality or response time across models."
+
+**Promote a draft with an edit, not a re-roll.** A re-run composes a new image, so drafting at a low tier and re-running the prompt at `max` gives you a different picture. Pass the chosen draft as Image 1 to a Sunburst `max` edit instead (2.6 by default; a 2.5 Flare draft promotes fine on 2.6):
 
 ```
 Image 1 is an approved draft. Re-render it as the final at full detail: change only the
@@ -61,9 +83,11 @@ palette, and all text — [each quoted string] — each appearing once in the sa
 typography. No new elements, no extra text, no watermark.
 ```
 
-`./scripts/openai-image.sh --ref draft.png --size <same as draft> --output final.png --prompt "..."` (Sunburst `max` is the default). Verified 2026-10-02 on a Flare `medium` poster with Hebrew + English text: composition, poses, colors and every string were kept; texture and detail improved; $0.18, 85 s. Always keep the same `--size` as the draft.
+`./scripts/openai-image.sh --ref draft.png --size <same as draft> --output final.png --prompt "..."` (Sunburst `max` is the default). Verified 2026-10-02 on a Flare `medium` poster with Hebrew + English text: composition, poses, colors and every string were kept; texture and detail improved; $0.18, 85 s. Re-verified 2026-12-08 on 2.6 Sunburst: a 2.5 Flare `medium` poster kept its layout and every string; 7,024 tokens, $0.22, 83 s. Always keep the same `--size` as the draft.
 
-## OpenAI's 8 prompting fundamentals (2.5 guide, verbatim)
+**Point at the change with markup.** For a local edit, draw a red circle or arrow on a transparent PNG the size of the first reference and pass it with `--markup`. Verified 2026-12-08 on 2.6 Flare `medium` with `--complexity low`: "Replace the circled cup with a tall glass of iced coffee. Change nothing else" swapped only the cup; the headline, footer and background stayed. The red circle itself did not appear in the result.
+
+## OpenAI's 8 prompting fundamentals (2.5 guide, verbatim; unchanged in the 2.6 guide)
 
 1. "**Define the result.** Name the subject and intended use, such as a product photograph, advertisement, or diagram. Specify the composition, aspect ratio, and important placement constraints. For complex requests, organize the prompt as scene, subject, details, and constraints, using labeled sections."
 2. "**Choose a maintainable format.** Short prompts, descriptive paragraphs, JSON-like structures, instructions, and tags can all express the same intent. Choose the format that makes the requirements easiest to read and update rather than relying on special syntax."
@@ -139,7 +163,7 @@ TEXT (exact, verbatim, each appears once):
 Constraints: render the Hebrew right-to-left exactly as given, no Latin substitutions, no niqqud unless requested.
 ```
 
-Verified 2026-10-02: this exact prompt rendered the Hebrew correctly on Sunburst `high`, Sunburst `max` and Flare `medium`. No published 2.5 Hebrew test exists beyond that — check every Hebrew output letter by letter (see [hebrew-rtl.md](hebrew-rtl.md)).
+Verified 2026-10-02: this exact prompt rendered the Hebrew correctly on Sunburst `high`, Sunburst `max` and Flare `medium`. Re-verified 2026-12-08 on 2.6 Sunburst `high` and 2.6 Flare `max` (1024×1536): the Hebrew came out right on both. No published Hebrew test exists beyond these — check every Hebrew output letter by letter (see [hebrew-rtl.md](hebrew-rtl.md)).
 
 ## Character consistency across scenes
 
@@ -198,7 +222,7 @@ The mask applies to the first image and must be a PNG under 4 MB with the same d
 - **Overused "cinematic"** for documentary work — add "avoid cinematic lighting and dramatic grading".
 - **Mood words alone** for night, rain, neon or wide scenes — give scale, atmosphere and color.
 
-## Known failure modes on 2.5
+## Known failure modes (reported on 2.5; not yet re-tested on 2.6)
 
 - **Grain/noise in smooth areas** — skies, studio backdrops, low light. The most-reported 2.5 complaint (TechRadar reproduced it). Asking for "smooth gradients, no visual noise" did **not** fix it in TechRadar's test; check smooth regions at 100% zoom and denoise in post if it matters.
 - **Small detail / microglyphs** blur, and fine detail can be lost across edits.
@@ -209,7 +233,7 @@ The mask applies to the first image and must be a PNG under 4 MB with the same d
 
 ## Pricing
 
-Same token rates for Sunburst, Flare and gpt-image-2: **image output $30/1M, image input $8/1M, text input $5/1M** (cached input $2/1M applies only via the Responses API tool; Batch API halves everything). Per-image cost therefore depends on output tokens — read the cost line `scripts/openai-image.sh` prints. Measured at 1024×1536: Sunburst `max` ≈ $0.165, Sunburst `high` ≈ $0.041, Flare `medium` ≈ $0.01. Artificial Analysis puts either model at `max` at ~$0.21 per 1024×1024. See [pricing.md](pricing.md).
+Same token rates for 2.6, 2.5 and gpt-image-2: **image output $30/1M, image input $8/1M, text input $5/1M** (cached input $2/1M applies only via the Responses API tool; Batch API halves everything). Per-image cost therefore depends on output tokens — read the cost line `scripts/openai-image.sh` prints. Measured at 1024×1024: `max` ≈ $0.21 on any Sunburst or Flare, 2.6 Sunburst `high` ≈ $0.053, 2.5 Flare `medium` ≈ $0.013 (2.6 Flare `medium` ≈ $0.044). Artificial Analysis lists every `max` row at $210.72 per 1,000 images at 1024×1024. See [pricing.md](pricing.md).
 
 ---
 
@@ -265,7 +289,7 @@ look at f/8. Accurate product colors, no color grading.
 CONSTRAINTS: Transparent background, no drop shadow, no contact shadow.
 Sneaker fills 70% of the frame. No text, no logos visible, no watermark.
 ```
-Run with: `--background transparent --output-format png --size 1024x1024` (Sunburst `max`). Verified 2026-10-02: Sunburst returns a real RGBA alpha channel. Check edges on a dark and a light backdrop before shipping.
+Run with: `--background transparent --output-format png --size 1024x1024` (Sunburst `max`). Verified 2026-10-02 on 2.5 Sunburst and 2026-12-08 on 2.6 Flare: both return a real RGBA alpha channel. Check edges on a dark and a light backdrop before shipping.
 
 ### Logo with wordmark
 ```

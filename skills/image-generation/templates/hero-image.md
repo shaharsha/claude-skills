@@ -1,21 +1,21 @@
 # Marketing hero image / banner template
 
 **Default model:**
-- `gpt-image-2.5-sunburst` at `quality=max` (the script default) for heroes — best composition control and prompt adherence, and it renders brand-grade headline typography directly in the image if you want a single-layer deliverable. This includes heroes **with** a prominent human face: Sunburst leads the portrait votes, so render it first.
+- `gpt-image-2.6-sunburst` at `quality=max` (the script default) for heroes — best composition control and prompt adherence, and it renders brand-grade headline typography directly in the image if you want a single-layer deliverable. This includes heroes **with** a prominent human face: render Sunburst first.
 - **Gemini Pro 4K** (`gemini-3-pro-image`) as the comparison render when close-up skin is the point and Sunburst's skin reads over-sharpened on zoom - let the human pick. Also for multi-character heroes that need identity lock across many reference photos.
 - `gpt-image-2.5-flare` at `medium` (`--draft`, ~1¢) for concept exploration; Gemini Lite (`--model lite`, $0.034) is an alternative cheap tier.
 
 ## Required inputs
 
 - Brand / product name + what it sells
-- Headline copy: decide upfront whether to render it in-image (GPT Image 2.5) or composite in post (Gemini Pro, or long copy)
+- Headline copy: decide upfront whether to render it in-image (GPT Image) or composite in post (Gemini Pro, or long copy)
 - Visual concept (what's in the image)
 - Mood (energetic / calm / aspirational / playful / serious / nostalgic)
 - Color story (warm / cool / monochrome / brand palette with hex codes)
 - Aspect ratio (16:9 web hero / 21:9 ultra-wide / 4:5 social / 9:16 vertical)
 - Where headline goes (top-left / center / bottom-right) — affects composition
 
-## GPT Image 2.5 variant (labeled) — DEFAULT
+## GPT Image variant (labeled) — DEFAULT
 
 ### With in-image headline
 
@@ -74,11 +74,11 @@ references with hex codes].
 
 **Run with:** `--model pro --aspect 16:9 --size 4K` (`gemini-3-pro-image`, $0.24 at 4K).
 
-## Filled example — SaaS landing hero (with headline, GPT Image 2.5)
+## Filled example — SaaS landing hero (with headline, GPT Image)
 
 **Brief:** Hero for "MetricsCo" SaaS analytics. Headline "Stop guessing. Start measuring." Visual: a desk with data on a holographic display. Aspirational, modern. Cool blue palette. 16:9. Headline goes top-left.
 
-**GPT Image 2.5 prompt:**
+**GPT Image prompt:**
 ```
 BACKGROUND: A modern, softly-lit office with cool morning light from a
 large window on the left.
@@ -128,7 +128,7 @@ When the hero has multiple recognizable people, Sunburst edits take up to 16 ref
 ## Tips
 
 - **Sunburst renders in-image headlines reliably** at ≤30-40 chars per line. Longer copy still degrades; reserve a text area and composite instead.
-- **Smooth areas show grain on 2.5.** Skies and studio backdrops are the most-reported weak spot; check them at 100% zoom and denoise in post if it matters.
+- **Smooth areas showed grain on 2.5** (not yet re-tested on 2.6). Skies and studio backdrops are the most-reported weak spot; check them at 100% zoom and denoise in post if it matters.
 - **Always specify lighting concretely.** "Soft" alone is meaningless. "Soft cool morning light from a large window on the left" is actionable.
 - **Avoid stock-photo aesthetics.** If output looks too "AI stock photo," append: *"Avoid generic stock-photo aesthetic, dramatic color grading, or stylized composition. Should feel honest and unposed."*
 - **For ultra-wide banners**, 21:9 still fits GPT Image's 3:1 ratio cap (e.g. `--size 2688x1152`). Beyond 3:1 (4:1, 8:1) route to `gemini-3.1-flash-image` (`--model flash`).

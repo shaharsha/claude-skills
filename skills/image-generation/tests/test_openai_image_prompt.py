@@ -52,3 +52,65 @@ def test_edit_prompt_reaches_api_intact(fake_api, tmp_path):
     assert got["path"] == "/v1/images/edits"
     assert multipart_field(got, "prompt") == PROMPT
     assert (tmp_path / "o.png").exists()
+
+
+def run_script(base, tmp_path, *args):
+    env = dict(os.environ, OPENAI_IMAGE_API_KEY="dummy", OPENAI_IMAGE_API_BASE=base)
+    return subprocess.run(["bash", SCRIPT, "--prompt", "a red square", "--output", str(tmp_path / "o.png"), *args],
+                          env=env, capture_output=True, text=True, cwd=tmp_path)
+
+
+def test_default_is_26_sunburst_max_without_complexity(fake_api, tmp_path):
+    base, got = fake_api
+    r = run_script(base, tmp_path)
+    assert r.returncode == 0, r.stderr
+    body = json.loads(got["body"])
+    assert (body["model"], body["quality"]) == ("gpt-image-2.6-sunburst", "max")
+    assert "complexity" not in body and "frame_count" not in body
+
+
+def test_complexity_and_gif_fields_reach_api(fake_api, tmp_path):
+    base, got = fake_api
+    r = run_script(base, tmp_path, "--complexity", "low", "--output-format", "gif",
+                   "--frame-count", "4", "--frame-duration-ms", "150", "--size", "auto")
+    assert r.returncode == 0, r.stderr
+    body = json.loads(got["body"])
+    assert (body["complexity"], body["output_format"], body["frame_count"], body["frame_duration_ms"], body["size"]) == \
+           ("low", "gif", 4, 150, "auto")
+
+
+def test_markup_is_sent_as_a_file_on_edits(fake_api, tmp_path):
+    base, got = fake_api
+    ref = tmp_path / "ref.png"; ref.write_bytes(base64.b64decode(PNG_B64))
+    mk = tmp_path / "mk.png"; mk.write_bytes(base64.b64decode(PNG_B64))
+    r = run_script(base, tmp_path, "--ref", str(ref), "--markup", str(mk), "--complexity", "low")
+    assert r.returncode == 0, r.stderr
+    assert got["path"] == "/v1/images/edits"
+    assert b'name="markup"; filename="mk.png"' in got["body"]
+    assert multipart_field(got, "complexity") == "low"
+
+
+def test_svg_sends_author_model_and_gif_allows_small_frames(fake_api, tmp_path):
+    base, got = fake_api
+    r = run_script(base, tmp_path, "--output-format", "svg", "--model", "gpt-image-2.6-flare")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(got["body"])["svg"] == {"model": "gpt-6.2-astra"}
+    r = run_script(base, tmp_path, "--output-format", "svg", "--svg-model", "none")
+    assert r.returncode == 0 and "svg" not in json.loads(got["body"])
+    r = run_script(base, tmp_path, "--output-format", "gif", "--size", "512x512")
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("args", [
+    ["--model", "gpt-image-2.5-sunburst", "--complexity", "low"],   # complexity is 2.6-only
+    ["--draft", "--output-format", "svg"],                          # svg/gif are 2.6-only
+    ["--output-format", "gif", "--n", "2"],                         # svg/gif need n=1
+    ["--frame-count", "4"],                                         # frame fields need gif
+    ["--markup", "mk.png"],                                         # markup needs a --ref
+    ["--model", "gpt-image-2", "--quality", "max"],                 # max needs 2.5/2.6
+    ["--output-format", "gif", "--size", "500x500"],                # gif frames: multiples of 16
+])
+def test_rejects_invalid_combinations(fake_api, tmp_path, args):
+    base, got = fake_api
+    r = run_script(base, tmp_path, *args)
+    assert r.returncode != 0 and "Error" in r.stderr and not got

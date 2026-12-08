@@ -1,6 +1,6 @@
 # Logo prompt template
 
-**Default model:** `gpt-image-2.5-sunburst` at `quality=max` (the script default, no flag needed) for finals. `gpt-image-2.5-flare` at `medium` (`--draft`) for exploration; Gemini Lite (`--model lite`) is an alternative cheap tier. Gemini Pro only when the logo uses a photoreal element (e.g. a photographed mascot).
+**Default model:** `gpt-image-2.6-sunburst` at `quality=max` (the script default, no flag needed) for finals. `gpt-image-2.5-flare` at `medium` (`--draft`) for exploration; Gemini Lite (`--model lite`) is an alternative cheap tier. Gemini Pro only when the logo uses a photoreal element (e.g. a photographed mascot).
 
 ## Required inputs (collect from user before writing prompt)
 
@@ -10,9 +10,9 @@
 - Style direction (flat vector / hand-drawn / geometric / monogram / wordmark / combination mark)
 - Color palette (name colors + hex codes; or "monochrome black" / "monochrome white")
 - Background (transparent / pure white / specific color)
-- Language of wordmark - English, Hebrew, CJK, etc. GPT Image 2.5 handles all of them natively; check non-Latin output letter by letter.
+- Language of wordmark - English, Hebrew, CJK, etc. GPT Image 2.5/2.6 handles all of them natively; check non-Latin output letter by letter.
 
-## GPT Image 2.5 variant (labeled segments) — DEFAULT
+## GPT Image variant (labeled segments) — DEFAULT
 
 ```
 BACKGROUND: Pure flat [#FFFFFF white / SPECIFIED HEX], no gradient, no texture, no shadow.
@@ -28,7 +28,7 @@ CONSTRAINTS: Single centered logo with generous padding (25% on all sides). [BAC
 
 **Explore first, then promote:** run the same prompt with `--draft` (Flare `medium`, ~1¢ each) for several directions. Promote the user's pick with a Sunburst `max` edit - `--ref logo-draft-N.png --size <same as draft>` and the promote prompt in [../reference/openai-gpt-image.md](../reference/openai-gpt-image.md) ("Image 1 is an approved draft. Re-render it as the final at full detail..."). Don't re-roll the prompt at `max`; that composes a different logo.
 
-**For transparent PNG:** native on 2.5 - add `--background transparent --output-format png` and replace the BACKGROUND/CONSTRAINTS background spec with "Transparent background, no drop shadow, no contact shadow". No rembg needed. See [../reference/transparent-backgrounds.md](../reference/transparent-backgrounds.md) for Gemini outputs or cutting an existing logo.
+**For transparent PNG:** native on 2.5 and 2.6 - add `--background transparent --output-format png` and replace the BACKGROUND/CONSTRAINTS background spec with "Transparent background, no drop shadow, no contact shadow". No rembg needed. See [../reference/transparent-backgrounds.md](../reference/transparent-backgrounds.md) for Gemini outputs or cutting an existing logo.
 
 **For pure monochrome line art (any source):** ImageMagick color-key is still valid and gives mathematically perfect alpha - `magick in.png -fuzz 5% -transparent white out.png`.
 
@@ -50,14 +50,14 @@ for SVG conversion.
 
 Two paths:
 
-1. **GPT Image 2.5 multi-reference:** pass logo + color swatch + typography reference + vibe reference to `/v1/images/edits` (up to 16 references), numbered by role. Every reference is processed at high fidelity automatically. See [../reference/openai-gpt-image.md](../reference/openai-gpt-image.md) §"Multi-image reference pattern."
+1. **GPT Image multi-reference:** pass logo + color swatch + typography reference + vibe reference to `/v1/images/edits` (up to 16 references), numbered by role. Every reference is processed at high fidelity automatically. See [../reference/openai-gpt-image.md](../reference/openai-gpt-image.md) §"Multi-image reference pattern."
 2. **Gemini Pro character-lock:** when the variants must preserve a specific character or face across frames, use Pro's up-to-14-reference workflow.
 
 ## Filled example
 
 **Brief:** Logo for "Field & Flour," a local bakery. Warm, simple, timeless. Flat design with a wheat-stalk + ampersand mark above the wordmark. Deep terracotta #B5533C and warm cream #F3EAD3.
 
-**GPT Image 2.5 prompt:**
+**GPT Image prompt:**
 ```
 BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
 

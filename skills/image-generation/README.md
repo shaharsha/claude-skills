@@ -1,16 +1,16 @@
 # image-generation
 
-Generate logos, icons, UI mockups, hero images, and product shots using **OpenAI GPT Image 2.5** (gpt-image-2.5-sunburst / gpt-image-2.5-flare) and **Google Gemini Nano Banana 2 / Pro / 2 Lite** (gemini-3.1-flash-image / gemini-3-pro-image / gemini-3.1-flash-lite-image).
+Generate logos, icons, UI mockups, hero images, and product shots using **OpenAI GPT Image 2.6 and 2.5** (gpt-image-2.6-sunburst / gpt-image-2.6-flare / gpt-image-2.5-flare) and **Google Gemini Nano Banana 2 / Pro / 2 Lite** (gemini-3.1-flash-image / gemini-3-pro-image / gemini-3.1-flash-lite-image).
 
 Part of [shaharsha/claude-skills](../..). MIT.
 
 ---
 
-As of 2026-10-02, **gpt-image-2.5-sunburst at quality `max`** is the default for anything that may ship. Released 2026-09-08, Sunburst and Flare took #1 and #2 on Artificial Analysis and Arena for text-to-image, image editing, text rendering and portraits. **gpt-image-2.5-flare at `medium`** (`--draft`, ~1¢) is the quick-draft tier: explore cheaply, then promote the chosen draft with a Sunburst `max` edit that keeps the look and adds full detail. `gpt-image-2` still works but is previous-generation. Gemini Pro is retained as the comparison for skin-critical close-ups and 14-reference identity lock; Gemini Flash for banners beyond 3:1; Gemini Lite as an alternative cheap draft tier. The Gemini `*-preview` IDs are shut down.
+As of 2026-12-08, **gpt-image-2.6-sunburst at quality `max`** is the default for anything that may ship. Released 2026-11-04, it leads Artificial Analysis text-to-image at `max` (1266, ahead of 2.6 Flare and 2.5 Sunburst at ~1228) for the same price as 2.5. **gpt-image-2.6-flare at `max`** gives a full-detail final in about a third of the time. **gpt-image-2.5-flare at `medium`** (`--draft`, ~1¢) stays the quick-draft tier, because 2.6 Flare bills about 3.3× the tokens at `medium`: explore cheaply, then promote the chosen draft with a Sunburst `max` edit that keeps the look and adds full detail. 2.6 also adds SVG and looping-GIF output, a `complexity` setting and markup-guided edits. `gpt-image-2` shuts down 2027-02-10. Gemini Pro is retained as the comparison for skin-critical close-ups and 14-reference identity lock; Gemini Flash for banners beyond 3:1; Gemini Lite as an alternative cheap draft tier. The Gemini `*-preview` IDs are shut down.
 
 What changed from the gpt-image-2 version of this skill:
 
-- **The quality ladder was re-cut.** On 2.5, `high` ≈ old gpt-image-2 `medium` and `max` ≈ old `high`. The script defaults to `max`; never use `auto`.
+- **The quality ladder was re-cut.** On 2.5 and 2.6, `high` ≈ old gpt-image-2 `medium` and `max` ≈ old `high`. The script defaults to `max`; never use `auto`.
 - **Transparent PNGs are native** (`--background transparent --output-format png`). rembg is now only for Gemini outputs or cutting existing images.
 - **Draft, then promote.** Flare `--draft` for directions, then a Sunburst `max` edit with `--ref draft.png` and a promote prompt - not a re-roll, which composes a different picture.
 - **Text in quotes only**, each string "exactly once", "no other text". Hebrew rendered correctly on Sunburst and Flare in a 2026-10-02 test.
@@ -20,9 +20,9 @@ The skill packages:
 - **Model selection logic** — when to reach for Sunburst vs Flare vs Gemini Pro / Flash / Lite, and at which quality, by asset type and brief.
 - **Provider-specific prompt-engineering references** — the two providers have *opposite* prompt structures (OpenAI wants labeled segments + negative phrasing; Gemini wants narrative paragraphs + positive phrasing only). Mixing them up degrades outputs badly.
 - **Asset templates** — fill-in-the-blank prompt scaffolds for logos, icon sets, mobile UI, dashboards, hero images, product shots.
-- **Transparent backgrounds** — native on GPT Image 2.5 (png/webp, real RGBA alpha). For Gemini outputs or existing images the skill bundles a `rembg` post-process, plus an ImageMagick color-key path for monochrome line art from any source.
-- **Hebrew/RTL guidance** — GPT Image 2.5 handles Hebrew/Arabic directly for most cases (still check letter by letter, final forms especially); the two-stage composite workflow is a documented fallback.
-- **Bundled scripts** — `scripts/openai-image.sh` (GPT Image 2.5 / 2 wrapper; prints latency, tokens and cost per call), `scripts/gemini-image.sh` (Gemini wrapper), `scripts/rembg.sh` (local background remover).
+- **Transparent backgrounds** — native on GPT Image 2.5 and 2.6 (png/webp, real RGBA alpha). For Gemini outputs or existing images the skill bundles a `rembg` post-process, plus an ImageMagick color-key path for monochrome line art from any source.
+- **Hebrew/RTL guidance** — GPT Image 2.5 and 2.6 handle Hebrew/Arabic directly for most cases (still check letter by letter, final forms especially); the two-stage composite workflow is a documented fallback.
+- **Bundled scripts** — `scripts/openai-image.sh` (GPT Image 2.6 / 2.5 / 2 wrapper, including SVG, GIF and markup edits; prints latency, tokens and cost per call), `scripts/gemini-image.sh` (Gemini wrapper), `scripts/rembg.sh` (local background remover).
 - **Recurring characters and story panels** - real people from photos turned into consistent cartoon/anime characters (face crops via `scripts/crop_faces.py`, anime face, costume card, promote), and multi-character scenes that keep every character (Sunburst `high`, names bound to their reference images, screens composited separately).
 - **Iteration discipline** — a self-critique loop where Claude reads the saved image with its multimodal vision, scores against the brief, and decides ship / edit / rewrite before showing the user.
 
@@ -99,7 +99,7 @@ examples.md                       ← worked end-to-end examples
 
 reference/
   model-selection.md              ← when to use which model, by asset type
-  openai-gpt-image.md             ← OpenAI GPT Image 2.5 prompt grammar + API quirks
+  openai-gpt-image.md             ← OpenAI GPT Image 2.6/2.5 prompt grammar + API quirks
   gemini-image.md                 ← Gemini prompt grammar + API quirks
   transparent-backgrounds.md      ← native transparency + rembg / color-key fallbacks
   hebrew-rtl.md                   ← Hebrew/Arabic text-in-image workflow
@@ -115,7 +115,7 @@ templates/
 
 scripts/
   README.md
-  openai-image.sh                 ← POST /v1/images/generations & /edits (GPT Image 2.5 / 2)
+  openai-image.sh                 ← POST /v1/images/generations & /edits (GPT Image 2.6 / 2.5 / 2)
   gemini-image.sh                 ← POST /v1beta/models/<model>:generateContent
   rembg.sh                        ← local rembg wrapper (Gemini outputs / existing images)
 ```
@@ -124,9 +124,9 @@ scripts/
 
 - **The two providers want opposite prompt structures.** OpenAI wants labeled segments and accepts negative phrasing; Gemini wants narrative paragraphs and **negative phrasing actively backfires** — rewrite "no people" as "empty street". Mixing them up degrades outputs badly, which is why the skill makes you read the provider reference before writing a prompt.
 - **Gemini's aspect ratio goes in `imageConfig`, not the prompt text.** Asking for "16:9" in prose does nothing.
-- **On 2.5, `high` is not high.** It buys about the output tokens of gpt-image-2 `medium`; `max` matches old `high`. The script defaults to `max`; never use `auto`, which lands on different budgets for identical calls.
+- **On 2.5 and 2.6, `high` is not high.** It buys about the output tokens of gpt-image-2 `medium`; `max` matches old `high`. The script defaults to `max`; never use `auto`, which lands on different budgets for identical calls.
 - **Promote drafts with an edit, not a re-roll.** Re-running an approved draft's prompt at `max` composes a different picture; pass the draft as `--ref` to a Sunburst `max` edit at the same `--size`.
-- **Transparent PNGs are native on 2.5** (`--background transparent`, png or webp). Apple rejects 1024×1024 App Store icons with transparency, so ship a flattened copy for iOS.
+- **Transparent PNGs are native on 2.5 and 2.6** (`--background transparent`, png or webp). Apple rejects 1024×1024 App Store icons with transparency, so ship a flattened copy for iOS.
 - **Read the generated image before showing the user.** Claude is multimodal and will actually see the pixels: mangled letterforms, wrong hex, broken geometry. Catch it first; don't ask "is this good?" about something you haven't looked at.
 - **After 3 unsuccessful iterations on the same image, change strategy** — rewrite the base prompt or switch models. Tweaking a fourth time rarely converges.
 - **Never pass whole photos as references for a character.** The edit endpoint restyles the photo (same pose, clothes, background, sometimes invented captions). Crop the face first.
