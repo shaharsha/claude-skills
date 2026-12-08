@@ -7,7 +7,7 @@ The default:
 2. Read the output and check every letter (checklist below).
 3. Fall back to the two-stage "generate text-free + composite" workflow only for the cases documented below.
 
-Gemini is still the wrong tool for Hebrew text — Hebrew isn't on Google's best-performance language list for its image models. If the image must come from Gemini (e.g. a skin-critical portrait with Hebrew signage), keep the text out of the Gemini prompt and composite it.
+Gemini is still the wrong first choice for Hebrew text — Hebrew isn't on Google's best-performance language list for its image models, Nano Banana 3 included. Nano Banana 3 rendered "קפה של שכונה" correctly in one 2026-12-08 test; treat that as promising, not proven. If the image must come from Gemini (e.g. a skin-critical portrait with Hebrew signage), keep the text out of the Gemini prompt and composite it.
 
 ## Letter-by-letter check (do this on every Hebrew output)
 

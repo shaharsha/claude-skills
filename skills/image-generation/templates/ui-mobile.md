@@ -47,7 +47,7 @@ No color, no photography, no typography beyond labels. Inside a simple
 unstyled phone outline.
 ```
 
-**Run with:** `--model flash --aspect 9:16 --size 1K` (`gemini-3.1-flash-image`) or `--model lite` (cheapest, 1K only, JPEG).
+**Run with:** `--aspect 9:16 --size 1K` (Nano Banana 3, the default) or `--model lite` (cheapest, 1K only, JPEG).
 
 ## Filled example — onboarding screen
 

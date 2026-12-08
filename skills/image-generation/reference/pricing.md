@@ -49,6 +49,8 @@ Third-party reference points: Artificial Analysis lists every 2.5 and 2.6 Sunbur
 | Model | 512 | 1K | 2K | 4K |
 |---|---|---|---|---|
 | `gemini-3.1-flash-lite-image` | — | $0.034 | — | — |
+| `gemini-nano-banana-3` (+ thinking, ≈ $0.004-0.015 at 1K) | — | $0.034 | $0.050 | $0.113 (8K: $0.340) |
+| `gemini-nano-banana-2.1` (+ thinking) | — | $0.034 | $0.050 | $0.113 |
 | `gemini-3.1-flash-image` | $0.045 | $0.067 | $0.101 | $0.151 |
 | `gemini-3-pro-image` | — | $0.134 | $0.134 | $0.24 |
 
@@ -105,7 +107,7 @@ For interactive design work (the main use of this skill), batch APIs are useless
 2. **Promote, don't re-roll.** One Sunburst `max` edit of the chosen draft (~$0.18-0.22) keeps the look the user picked; re-running the prompt at `max` buys a different image.
 3. **Don't go above 2560×1440 until the final.** Output tokens scale with pixels, and on 2.5 above 2560×1440 is "experimental".
 4. **Don't iterate >3 times on the same image.** Drift compounds, cost compounds. Rewrite the prompt from scratch.
-5. **Transparent PNGs are native on 2.5 and 2.6** — no extra step or cost. rembg stays the free option for Gemini outputs or existing images.
+5. **Transparent PNGs are native on 2.5 and 2.6** — no extra step or cost. For existing images, Nano Banana 3 cuts an object out in one call (≈ $0.04); rembg stays the free, offline option.
 6. **For 24+ assets in the same style, prefer grid-based generation** on Sunburst `max` (6-8 per grid) — one call locks the style across cells better than independent calls.
 7. **Never `quality=auto`** — identical calls land on different token budgets, so cost becomes unpredictable.
 

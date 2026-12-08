@@ -108,12 +108,14 @@ Every call prints one line to stderr with latency, output tokens and cost, e.g. 
 - Size constraints: each edge ≤ 3840px, both edges multiples of 16, ratio ≤ 3:1, total pixels 655,360–8,294,400 (GIF frames: multiples of 16 only); above 2560×1440 is experimental on 2.5. The script validates these.
 - Prompts can run to 32,000 characters. See [../reference/openai-gpt-image.md](../reference/openai-gpt-image.md) for prompt structure.
 
-## gemini-image.sh — Flash / Pro / Lite
+## gemini-image.sh — Nano Banana 3 / Pro / Lite
 
-`--model` aliases: `flash` = `gemini-3.1-flash-image` (default, $0.067 at 1K), `pro` = `gemini-3-pro-image` ($0.134 at 1K/2K, $0.24 at 4K), `lite` = `gemini-3.1-flash-lite-image` ($0.034, 1K only, returns JPEG). A full model ID also works. The `*-preview` IDs were shut down on 2026-06-25 and the script refuses them. `--size 512|1K|2K|4K` (the smallest size is spelled `512`; Pro has no 512; Lite is 1K only). Up to 14 `--ref` images.
+`--model` aliases: `nb3` = `gemini-nano-banana-3` (default, $0.034 at 1K plus thinking; the script prints the full cost), `nb21` = `gemini-nano-banana-2.1` (same price), `flash` = `gemini-3.1-flash-image` ($0.067 at 1K), `pro` = `gemini-3-pro-image` ($0.134 at 1K/2K, $0.24 at 4K), `lite` = `gemini-3.1-flash-lite-image` ($0.034, 1K only, returns JPEG). A full model ID also works. The `*-preview` IDs were shut down on 2026-06-25 and the script refuses them. `--size 512|1K|2K|4K|8K` (the smallest size is spelled `512`; 8K is `nb3` only; `nb3` and Pro have no 512; Lite is 1K only). Up to 14 `--ref` images. Leave `--aspect` unset when editing a photo: the API then keeps its shape (the script no longer forces 1:1). `--thinking minimal|medium|high`: on `nb3`/`nb21` it's unset by default (the API uses `medium`, ~15 s at 1K; `minimal` ~8 s). Opaque `nb3` output comes back as JPEG; the script fixes the extension and prints the path it saved.
+
+Nano Banana 3 only: `--background auto|opaque|transparent`, `--task upscale|svg`, `--mask mask.png`. Every returned image is saved (`<name>`, `<name>-2`, …), which is how layer decomposition comes back.
 
 ```bash
-# Default Flash 1K square
+# Default Nano Banana 3, 1K square
 ./gemini-image.sh \
   --prompt "..." \
   --output ./generated-images/test.png
@@ -153,13 +155,33 @@ Every call prints one line to stderr with latency, output tokens and cost, e.g. 
   --size 4K \
   --search
 
-# Banner beyond GPT Image's 3:1 cap (Flash only: 1:4, 4:1, 1:8, 8:1)
+# Banner beyond GPT Image's 3:1 cap (not Pro: 1:4, 4:1, 1:8, 8:1)
 ./gemini-image.sh \
   --prompt "..." \
   --output ./generated-images/banner.png \
-  --model flash \
   --aspect 4:1 \
   --size 2K
+
+# Transparent sticker, or cut an object out of an existing photo (Nano Banana 3)
+./gemini-image.sh --background transparent --output ./generated-images/sticker.png \
+  --prompt "A flat sticker of a smiling lemon, thick white outline, no shadow."
+./gemini-image.sh --background transparent --ref ./photo.png --output ./generated-images/cup.png \
+  --prompt "Extract only the coffee cup and saucer as a centered standalone cutout on a transparent background."
+
+# Split an image into layers: saves poster-layers.jpg (inpainted background) + -2.png, -3.png (RGBA layers)
+./gemini-image.sh --ref ./poster.png --thinking high --output ./generated-images/poster-layers.png \
+  --prompt "Decompose this image into 3 full-canvas registered layers at their exact original positions: (1) the clean background with everything else removed and filled in, (2) all text, (3) the cup, saucer and steam."
+
+# Change only a masked area (white = change, black = keep; same size as the photo)
+./gemini-image.sh --ref ./photo.png --mask ./mask.png --output ./generated-images/edited.png \
+  --prompt "Replace the cup inside the masked area with a tall glass of iced coffee, same style."
+
+# Upscale (no prompt; 2K, 4K or 8K; 8K needs a 2K-tier input)
+./gemini-image.sh --task upscale --ref ./small.png --size 4K --output ./generated-images/big.png
+
+# Layered SVG with live text (subjects stay embedded PNGs) + a -preview.png
+./gemini-image.sh --task svg --output ./generated-images/logo.svg \
+  --prompt "Logo for a bakery called 'Field & Flour': a simple golden loaf above a two-line wordmark, flat colors."
 
 # Cheapest exploration: Lite (1K only, saved as .jpg)
 ./gemini-image.sh \
