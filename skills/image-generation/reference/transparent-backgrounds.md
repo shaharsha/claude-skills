@@ -9,14 +9,24 @@
 
 Prompt it as an isolated object ("isolated object, no drop shadow, no contact shadow") so nothing semi-opaque hangs around the subject. Then **check the edges**: composite the result onto a dark and a light backdrop and Read both before shipping.
 
+**On Nano Banana 3 it's native too**, and it also cuts objects out of existing images (verified 2026-12-08: a sticker generated with alpha 0-255 in ~15 s, and a cup-and-saucer cut out of a poster in ~12 s, ≈ $0.04 each):
+
+```bash
+./scripts/gemini-image.sh --background transparent --prompt "A flat sticker of a smiling lemon, thick white outline, no shadow." --output lemon.png
+./scripts/gemini-image.sh --ref photo.png --background transparent \
+  --prompt "Extract only the coffee cup and saucer as a centered standalone cutout on a transparent background." --output cup.png
+```
+
+Name the object exactly, and say whether you want it centered (catalog, sticker) or at its original canvas position (to re-composite). Google says this keeps fine edges such as hair, fur, foliage and glass; check them anyway. To pull several objects apart at their original positions, ask for a layer decomposition instead (see `gemini-image.md`).
+
 **App icons:** Apple rejects App Store icons (the 1024×1024 marketing icon) that contain transparency. Ship the transparent PNG for Android/web and a copy flattened onto a solid color for iOS:
 `magick icon-transparent.png -background "#F4EBDD" -alpha remove -alpha off icon-ios.png`
 
 ## When the pipeline below still applies
 
 Use generate-on-a-flat-backdrop → cut out only when:
-- the image came from **Gemini** (no transparent output on any Nano Banana model),
-- you're cutting an **existing** image (a photo, an earlier opaque generation),
+- the image came from an **older Gemini model** (Nano Banana 2, 2.1, Pro or Lite have no transparent output),
+- you're cutting an **existing** image and want a free, offline cut (otherwise Nano Banana 3 does it in one call),
 - the asset is **pure 2-color line art**, where an ImageMagick color key gives mathematically perfect alpha from any source.
 
 ## The decision tree

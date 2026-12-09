@@ -7,8 +7,9 @@ Read this when the 30-second rule in SKILL.md doesn't settle it. Leaderboards as
 ```
 Exploring directions / testing a prompt?        → 2.5 Flare medium (--draft); promote the pick with a Sunburst max edit
 Close-up face where skin texture is the point?  → Sunburst max; if skin reads over-sharpened, compare Gemini Pro 4K
-Wider or taller than 3:1 (banners 1:4…8:1)?     → gemini-3.1-flash-image
-Needs real-world visual grounding (image search)? → gemini-3.1-flash-image with --search
+Wider or taller than 3:1 (banners 1:4…8:1)?     → gemini-nano-banana-3
+Needs real-world visual grounding (image search)? → gemini-nano-banana-3 with --search
+Cut out / split into layers / upscale an image   → gemini-nano-banana-3 (--background transparent, layers prompt, --task upscale)
 Full-detail final, but it has to be fast         → 2.6 Flare max (~30 s, same price as Sunburst max)
 Everything else                                  → 2.6 Sunburst max (the script default)
 Transparent PNG                                  → native on Sunburst/Flare (--background transparent)
@@ -25,23 +26,23 @@ Short looping animation                          → 2.6 with --output-format gi
 | Arena text-to-image (Nov 29) | 1414 `medium` (#2) | 1377 `medium` (#6) | **1430** (#1) | 1397 (#3) | 1382 `medium` (#4) |
 | Arena image edit (Nov 29) | 1480 `medium` (#3) | 1458 `medium` (#6) | **1519** (#1) | 1484 (#2) | 1461 `medium` (#5) |
 
-How to read it: Artificial Analysis compares every OpenAI model at `max`, the setting this skill ships at, and there 2.6 Sunburst leads text-to-image with no interval overlap. Arena only tests 2.6 at `medium`, where the low rungs changed most, so it says little about `max`. On AA editing, Microsoft's MAI-Image-2.7 is #1 at 1218 ±13, overlapping the 2.6 and 2.5 Sunbursts (it isn't wired into these scripts). Best Gemini on these boards: Nano Banana 2.1 (not yet in this skill's Gemini script), 1172 ±11 (#10) on AA text-to-image and #10 on Arena edit; the wired-in Nano Banana 2 scores 1145 and Pro 1116. Arena no longer shows separate text-rendering and portrait boards.
+How to read it: Artificial Analysis compares every OpenAI model at `max`, the setting this skill ships at, and there 2.6 Sunburst leads text-to-image with no interval overlap. Arena only tests 2.6 at `medium`, where the low rungs changed most, so it says little about `max`. On AA editing, Microsoft's MAI-Image-2.7 is #1 at 1218 ±13, overlapping the 2.6 and 2.5 Sunbursts (it isn't wired into these scripts). Best Gemini on these boards: Nano Banana 2.1 (`--model nb21`; Nano Banana 3, released 2026-12-08, wasn't ranked yet), 1172 ±11 (#10) on AA text-to-image and #10 on Arena edit; the wired-in Nano Banana 2 scores 1145 and Pro 1116. Arena no longer shows separate text-rendering and portrait boards.
 
 At `max` every Sunburst and Flare costs the same (7,024 tokens ≈ $0.21 at 1024²), so the choice between them is quality against time: 2.6 Sunburst ~87 s, 2.6 Flare ~30 s, 2.5 Sunburst ~110 s in the same batch.
 
 ## Comparison matrix
 
-| | Sunburst | Flare | Gemini Pro | Gemini 3.1 Flash | Gemini Lite |
+| | Sunburst | Flare | Gemini Pro | Nano Banana 3 | Gemini Lite |
 |---|---|---|---|---|---|
-| Model ID | `gpt-image-2.6-sunburst` | `gpt-image-2.6-flare` (fast finals), `gpt-image-2.5-flare` (drafts) | `gemini-3-pro-image` | `gemini-3.1-flash-image` | `gemini-3.1-flash-lite-image` |
-| Role here | finals, edits | fast finals (2.6 `max`), drafts (2.5 `medium`) | skin-critical portraits, many refs | extreme ratios, search grounding | cheapest Gemini drafts |
-| Typical latency | ~30 s (`high`) – ~90 s (`max`) | ~30 s (2.6 `max`), ~12 s (2.5 `medium`) | ~10-30 s | ~9 s | ~4 s |
-| Max size | 3840×2160 (≤ 3:1) | same | 4K, 10 standard ratios | 4K, ratios to 1:8 / 8:1 | 1K only |
-| Transparent | ✅ native | ✅ native | ❌ (rembg) | ❌ (rembg) | ❌ (rembg) |
+| Model ID | `gpt-image-2.6-sunburst` | `gpt-image-2.6-flare` (fast finals), `gpt-image-2.5-flare` (drafts) | `gemini-3-pro-image` | `gemini-nano-banana-3` | `gemini-3.1-flash-lite-image` |
+| Role here | finals, edits | fast finals (2.6 `max`), drafts (2.5 `medium`) | skin-critical portraits, many refs | extreme ratios, search grounding, cutouts, layers, upscaling | cheapest Gemini drafts |
+| Typical latency | ~30 s (`high`) – ~90 s (`max`) | ~30 s (2.6 `max`), ~12 s (2.5 `medium`) | ~10-30 s | ~8 s (`minimal`) – ~15 s (default) | ~4 s |
+| Max size | 3840×2160 (≤ 3:1) | same | 4K, 10 standard ratios | 8K, ratios to 1:8 / 8:1 | 1K only |
+| Transparent | ✅ native | ✅ native | ❌ (rembg) | ✅ native, plus cutouts from photos | ❌ (rembg) |
 | References | ≤ 16 | ≤ 16 | ≤ 14 (5 high-fidelity; 6 objects / 5 characters / 3 style) | ≤ 14 (10 objects / 4 characters) | objects only; weak at multi-ref |
-| Hebrew text | ✅ verified | ✅ verified | not on Google's language list | not on list | not on list |
+| Hebrew text | ✅ verified | ✅ verified | not on Google's language list | not on list (passed one test) | not on list |
 | Prompt style | labeled sections, exclusions OK | same prompts as Sunburst | narrative, no negatives | narrative, no negatives | narrative |
-| Cost | `max` ≈ $0.17-0.21 | 2.6 `max` ≈ $0.21 · 2.5 `medium` ≈ $0.013 | $0.134 / $0.24 (4K) | $0.067 (1K) | $0.034 |
+| Cost | `max` ≈ $0.17-0.21 | 2.6 `max` ≈ $0.21 · 2.5 `medium` ≈ $0.013 | $0.134 / $0.24 (4K) | ≈ $0.04-0.05 (1K incl. thinking) · $0.34 (8K) | $0.034 |
 
 ## Decision by asset type
 
@@ -55,10 +56,10 @@ One grid call keeps the style locked: Sunburst `max`, 6-8 icons per grid (≤ 12
 Sunburst `max` — UI is text-dense and text rendering is where it leads most. Describe the UI as shipped, not as a sketch. Portrait 1024×1536 for phones; 1536×1024 or 2048×1152 for dashboards.
 
 ### Marketing hero / banner
-Sunburst `max` at the target aspect (≤ 3:1). Wider than 3:1 → gemini-3.1-flash-image, which goes to 8:1. If a headline is in the image, keep it short and quoted.
+Sunburst `max` at the target aspect (≤ 3:1). Wider than 3:1 → gemini-nano-banana-3, which goes to 8:1. If a headline is in the image, keep it short and quoted.
 
 ### Product photography
-Sunburst `max`. Catalog cutouts: native transparent background. Multi-angle consistency: pass the first approved shot as a reference to the next.
+Sunburst `max`. Catalog cutouts: native transparent background. Cutting products out of existing photos: Nano Banana 3 (`--ref photo.png --background transparent`, prompt naming the product). Multi-angle consistency: pass the first approved shot as a reference to the next.
 
 ### Portraits / lifestyle with people
 Sunburst `max` first. Reviewers still call close-up 2.5 skin over-sharpened or "fractal" on zoom; when skin texture is the point, generate the same brief on Gemini Pro 4K and let the human pick.
@@ -81,5 +82,6 @@ Worth knowing, not wired in:
 1. Text in the image, any language → Sunburst.
 2. Will be edited further → Sunburst; use `--markup` to point at the region.
 3. Speed matters and it won't ship as-is → 2.5 Flare `--draft`. Speed matters and it will ship → 2.6 Flare `max`.
-4. Shape the 3:1 cap can't hold → Gemini 3.1 Flash.
-5. Still unsure → generate on Sunburst and Flare at the same prompt and let the human pick.
+4. Shape the 3:1 cap can't hold → Nano Banana 3.
+5. Working on an existing image (cut out, split into layers, upscale, change only a masked area) → Nano Banana 3.
+6. Still unsure → generate on Sunburst and Flare at the same prompt and let the human pick.

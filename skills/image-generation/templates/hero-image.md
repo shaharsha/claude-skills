@@ -131,5 +131,5 @@ When the hero has multiple recognizable people, Sunburst edits take up to 16 ref
 - **Smooth areas showed grain on 2.5** (not yet re-tested on 2.6). Skies and studio backdrops are the most-reported weak spot; check them at 100% zoom and denoise in post if it matters.
 - **Always specify lighting concretely.** "Soft" alone is meaningless. "Soft cool morning light from a large window on the left" is actionable.
 - **Avoid stock-photo aesthetics.** If output looks too "AI stock photo," append: *"Avoid generic stock-photo aesthetic, dramatic color grading, or stylized composition. Should feel honest and unposed."*
-- **For ultra-wide banners**, 21:9 still fits GPT Image's 3:1 ratio cap (e.g. `--size 2688x1152`). Beyond 3:1 (4:1, 8:1) route to `gemini-3.1-flash-image` (`--model flash`).
+- **For ultra-wide banners**, 21:9 still fits GPT Image's 3:1 ratio cap (e.g. `--size 2688x1152`). Beyond 3:1 (4:1, 8:1) route to Nano Banana 3 (`gemini-image.sh`, the default model).
 - **For portrait headshots anchoring a hero**, render Sunburst `max` first; if skin reads over-sharpened at 100% zoom, render the Gemini Pro 4K variant too and let the human pick.

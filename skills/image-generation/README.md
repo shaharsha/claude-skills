@@ -1,28 +1,28 @@
 # image-generation
 
-Generate logos, icons, UI mockups, hero images, and product shots using **OpenAI GPT Image 2.6 and 2.5** (gpt-image-2.6-sunburst / gpt-image-2.6-flare / gpt-image-2.5-flare) and **Google Gemini Nano Banana 2 / Pro / 2 Lite** (gemini-3.1-flash-image / gemini-3-pro-image / gemini-3.1-flash-lite-image).
+Generate logos, icons, UI mockups, hero images, and product shots using **OpenAI GPT Image 2.6 and 2.5** (gpt-image-2.6-sunburst / gpt-image-2.6-flare / gpt-image-2.5-flare) and **Google Gemini Nano Banana 3 / Pro / 2 Lite** (gemini-nano-banana-3 / gemini-3-pro-image / gemini-3.1-flash-lite-image).
 
 Part of [shaharsha/claude-skills](../..). MIT.
 
 ---
 
-As of 2026-12-08, **gpt-image-2.6-sunburst at quality `max`** is the default for anything that may ship. Released 2026-11-04, it leads Artificial Analysis text-to-image at `max` (1266, ahead of 2.6 Flare and 2.5 Sunburst at ~1228) for the same price as 2.5. **gpt-image-2.6-flare at `max`** gives a full-detail final in about a third of the time. **gpt-image-2.5-flare at `medium`** (`--draft`, ~1¢) stays the quick-draft tier, because 2.6 Flare bills about 3.3× the tokens at `medium`: explore cheaply, then promote the chosen draft with a Sunburst `max` edit that keeps the look and adds full detail. 2.6 also adds SVG and looping-GIF output, a `complexity` setting and markup-guided edits. `gpt-image-2` shuts down 2027-02-10. Gemini Pro is retained as the comparison for skin-critical close-ups and 14-reference identity lock; Gemini Flash for banners beyond 3:1; Gemini Lite as an alternative cheap draft tier. The Gemini `*-preview` IDs are shut down.
+As of 2026-12-08, **gpt-image-2.6-sunburst at quality `max`** is the default for anything that may ship. Released 2026-11-04, it leads Artificial Analysis text-to-image at `max` (1266, ahead of 2.6 Flare and 2.5 Sunburst at ~1228) for the same price as 2.5. **gpt-image-2.6-flare at `max`** gives a full-detail final in about a third of the time. **gpt-image-2.5-flare at `medium`** (`--draft`, ~1¢) stays the quick-draft tier, because 2.6 Flare bills about 3.3× the tokens at `medium`: explore cheaply, then promote the chosen draft with a Sunburst `max` edit that keeps the look and adds full detail. 2.6 also adds SVG and looping-GIF output, a `complexity` setting and markup-guided edits. `gpt-image-2` shuts down 2027-02-10. Nano Banana 3 (released 2026-12-08, the Gemini script's default) handles banners beyond 3:1, search grounding, and work on existing images: native transparent cutouts, layer splits, masked edits and upscaling to 4K/8K. Gemini Pro is retained as the comparison for skin-critical close-ups and 14-reference identity lock; Gemini Lite as an alternative cheap draft tier. The Gemini `*-preview` IDs are shut down.
 
 What changed from the gpt-image-2 version of this skill:
 
 - **The quality ladder was re-cut.** On 2.5 and 2.6, `high` ≈ old gpt-image-2 `medium` and `max` ≈ old `high`. The script defaults to `max`; never use `auto`.
-- **Transparent PNGs are native** (`--background transparent --output-format png`). rembg is now only for Gemini outputs or cutting existing images.
+- **Transparent PNGs are native** (`--background transparent --output-format png`). rembg is now only a free, offline fallback; Nano Banana 3 cuts objects out natively.
 - **Draft, then promote.** Flare `--draft` for directions, then a Sunburst `max` edit with `--ref draft.png` and a promote prompt - not a re-roll, which composes a different picture.
 - **Text in quotes only**, each string "exactly once", "no other text". Hebrew rendered correctly on Sunburst and Flare in a 2026-10-02 test.
 
 The skill packages:
 
-- **Model selection logic** — when to reach for Sunburst vs Flare vs Gemini Pro / Flash / Lite, and at which quality, by asset type and brief.
+- **Model selection logic** — when to reach for Sunburst vs Flare vs Nano Banana 3 / Gemini Pro / Lite, and at which quality, by asset type and brief.
 - **Provider-specific prompt-engineering references** — the two providers have *opposite* prompt structures (OpenAI wants labeled segments + negative phrasing; Gemini wants narrative paragraphs + positive phrasing only). Mixing them up degrades outputs badly.
 - **Asset templates** — fill-in-the-blank prompt scaffolds for logos, icon sets, mobile UI, dashboards, hero images, product shots.
-- **Transparent backgrounds** — native on GPT Image 2.5 and 2.6 (png/webp, real RGBA alpha). For Gemini outputs or existing images the skill bundles a `rembg` post-process, plus an ImageMagick color-key path for monochrome line art from any source.
+- **Transparent backgrounds** — native on GPT Image 2.5 and 2.6 (png/webp, real RGBA alpha) and on Nano Banana 3, which also cuts objects out of existing photos. As a free offline fallback the skill bundles a `rembg` post-process, plus an ImageMagick color-key path for monochrome line art from any source.
 - **Hebrew/RTL guidance** — GPT Image 2.5 and 2.6 handle Hebrew/Arabic directly for most cases (still check letter by letter, final forms especially); the two-stage composite workflow is a documented fallback.
-- **Bundled scripts** — `scripts/openai-image.sh` (GPT Image 2.6 / 2.5 / 2 wrapper, including SVG, GIF and markup edits; prints latency, tokens and cost per call), `scripts/gemini-image.sh` (Gemini wrapper), `scripts/rembg.sh` (local background remover).
+- **Bundled scripts** — `scripts/openai-image.sh` (GPT Image 2.6 / 2.5 / 2 wrapper, including SVG, GIF and markup edits; prints latency, tokens and cost per call), `scripts/gemini-image.sh` (Gemini wrapper, including Nano Banana 3 transparency, layers, masks, upscaling and layered SVG; prints cost per call), `scripts/rembg.sh` (local background remover).
 - **Recurring characters and story panels** - real people from photos turned into consistent cartoon/anime characters (face crops via `scripts/crop_faces.py`, anime face, costume card, promote), and multi-character scenes that keep every character (Sunburst `high`, names bound to their reference images, screens composited separately).
 - **Iteration discipline** — a self-critique loop where Claude reads the saved image with its multimodal vision, scores against the brief, and decides ship / edit / rewrite before showing the user.
 
@@ -79,8 +79,9 @@ Quick start (from the skill directory):
 # Native transparent PNG
 ./scripts/openai-image.sh --background transparent --output-format png --output out/logo.png --prompt "..."
 
-# Gemini: banner beyond 3:1, or the cheapest draft tier
-./scripts/gemini-image.sh --model flash --aspect 4:1 --size 2K --output out/banner.png --prompt "..."
+# Gemini: banner beyond 3:1, a cutout from a photo, or the cheapest draft tier
+./scripts/gemini-image.sh --aspect 4:1 --size 2K --output out/banner.png --prompt "..."
+./scripts/gemini-image.sh --ref photo.png --background transparent --output out/cutout.png --prompt "Extract only the ..."
 ./scripts/gemini-image.sh --model lite --output out/idea.jpg --prompt "..."
 ```
 
@@ -132,7 +133,7 @@ scripts/
 - **Never pass whole photos as references for a character.** The edit endpoint restyles the photo (same pose, clothes, background, sometimes invented captions). Crop the face first.
 - **Two or more characters in one panel need Sunburst `high`.** Flare drew only Image 1, outdoors, with subtitles.
 - **Dimensions must be multiples of 16** for GPT Image. `1920×1080` is invalid because 1080 isn't; use `2560×1440`.
-- **Gemini `*-preview` IDs are shut down.** Use `gemini-3.1-flash-image`, `gemini-3-pro-image`, `gemini-3.1-flash-lite-image` (aliases `flash`, `pro`, `lite`); the smallest Gemini size is spelled `512`.
+- **Gemini `*-preview` IDs are shut down.** Use `gemini-nano-banana-3`, `gemini-3-pro-image`, `gemini-3.1-flash-lite-image` (aliases `nb3` (default), `pro`, `lite`; `nb21` and `flash` still work); the smallest Gemini size is spelled `512`, and Nano Banana 3 starts at 1K.
 
 ## Notes
 

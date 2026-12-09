@@ -48,7 +48,7 @@ black stroke, rounded caps, no fill, 30% padding, centered, consistent
 optical weight. Flat 2D vector aesthetic.
 ```
 
-**Run with:** `--model flash --aspect 1:1 --size 1K` (`gemini-3.1-flash-image`) or `--model lite` (1K only, JPEG, $0.034).
+**Run with:** `--aspect 1:1 --size 1K` (Nano Banana 3, the default; `--background transparent` for native alpha) or `--model lite` (1K only, JPEG, $0.034).
 
 ## Strategy B — multi-turn, one icon per image
 
@@ -75,7 +75,7 @@ Use when you need clean isolated PNGs (e.g., for an iOS app icon set).
 magick icon.png -fuzz 5% -transparent white icon-transparent.png
 ```
 
-**For colored or textured icons from Gemini, or cutting existing images:** `scripts/rembg.sh`.
+**For colored or textured icons from older Gemini models, or a free offline cut of existing images:** `scripts/rembg.sh`. Nano Banana 3 makes them transparent natively (`--background transparent`).
 ```bash
 ./scripts/rembg.sh --input icon.png --output icon-transparent.png
 ```

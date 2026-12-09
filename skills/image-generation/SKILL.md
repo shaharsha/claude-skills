@@ -1,6 +1,6 @@
 ---
 name: image-generation
-description: Generate logos, icons, UI mockups, hero images, product shots, and other design assets using OpenAI GPT Image 2.6 and 2.5 (Sunburst, Flare) or Google Gemini (Nano Banana 2, Nano Banana Pro, Nano Banana 2 Lite). Use whenever the user asks to create, design, generate, mock up, render, or illustrate a visual asset, needs a transparent PNG, or asks for image prompt engineering. Picks the right model and quality for the job, writes a model-specific prompt following the official prompting rules of each provider, calls the API, and saves the image to disk. Also use when turning photos of real people into consistent cartoon or anime characters, when drawing scenes with several recurring characters (only one appears, names get swapped, subtitles show up), or when a phone or tablet screen renders from behind.
+description: Generate logos, icons, UI mockups, hero images, product shots, and other design assets using OpenAI GPT Image 2.6 and 2.5 (Sunburst, Flare) or Google Gemini (Nano Banana 3, Nano Banana Pro, Nano Banana 2 Lite). Use whenever the user asks to create, design, generate, mock up, render, or illustrate a visual asset, needs a transparent PNG, or asks for image prompt engineering. Picks the right model and quality for the job, writes a model-specific prompt following the official prompting rules of each provider, calls the API, and saves the image to disk. Also use when turning photos of real people into consistent cartoon or anime characters, when drawing scenes with several recurring characters (only one appears, names get swapped, subtitles show up), or when a phone or tablet screen renders from behind.
 allowed-tools: Read, Write, Bash, WebFetch
 ---
 
@@ -15,11 +15,11 @@ Two model families, three jobs.
 | `gpt-image-2.6-sunburst` | OpenAI (Images 2.6, 2026-11-04) | **Default.** Anything that may ship. #1 on Artificial Analysis text-to-image at `max` | `max` ≈ $0.21, ~90 s · `high` ≈ $0.053, ~30 s |
 | `gpt-image-2.6-flare` | OpenAI (Images 2.6) | **Fast finals.** At `max` it ties 2.5 Sunburst `max` on Artificial Analysis, same price, a third of the time | `max` ≈ $0.21, ~30 s |
 | `gpt-image-2.5-flare` | OpenAI (Images 2.5, 2026-09-08) | **Quick drafts** — exploring directions, testing a prompt. Same prompts as Sunburst | `medium` ≈ $0.013, ~12 s |
-| `gemini-3-pro-image` | Google (Nano Banana Pro) | Close-up natural skin/hair when votes and reviewers disagree; up to 14 references | $0.134 (1K/2K) · $0.24 (4K) |
-| `gemini-3.1-flash-image` | Google (Nano Banana 2) | Extreme aspect ratios (1:4…8:1), image-search grounding | $0.067 (1K) |
+| `gemini-nano-banana-3` | Google (Nano Banana 3, 2026-12-08) | Extreme aspect ratios (1:8…8:1), search grounding, cutting objects out of photos, splitting an image into layers, upscaling to 4K/8K, hard-mask edits. The Gemini script's default | ≈ $0.04-0.05 (1K, thinking included), ~8-15 s |
+| `gemini-3-pro-image` | Google (Nano Banana Pro) | Close-up natural skin/hair when votes and reviewers disagree; up to 5 characters and 3 style references | $0.134 (1K/2K) · $0.24 (4K) |
 | `gemini-3.1-flash-lite-image` | Google (Nano Banana 2 Lite) | Cheapest Gemini exploration; 1K only, returns JPEG | $0.034 |
 
-`gpt-image-2.5-sunburst` still works (not deprecated) and still tops Arena, where 2.6 is only tested at `medium`. `gpt-image-2` shuts down 2027-02-10. The Gemini `*-preview` IDs and all Imagen models are **shut down** — the scripts refuse them.
+`gpt-image-2.5-sunburst` still works (not deprecated) and still tops Arena, where 2.6 is only tested at `medium`. `gpt-image-2` shuts down 2027-02-10. `gemini-3.1-flash-image` and `gemini-nano-banana-2.1` still work, but Google points new projects to Nano Banana 3. The Gemini `*-preview` IDs and all Imagen models are **shut down** — the scripts refuse them.
 
 ## The three jobs of this skill
 
@@ -62,11 +62,13 @@ Close-up photoreal human face where skin texture is the point?
   NO  ↓
 
 Ultra-wide/tall banner beyond 3:1 (1:4, 4:1, 1:8, 8:1)?
-  YES → gemini-3.1-flash-image (GPT Image caps at 3:1).
+  YES → gemini-nano-banana-3 (GPT Image caps at 3:1).
   NO  ↓
 
 Everything else → 2.6 Sunburst at quality=max (the script default).
   ├── Transparent PNG? Native: --background transparent (png/webp). No rembg needed.
+  ├── Cut an object out of an existing photo, split it into layers, or upscale it to 4K/8K?
+  │     gemini-nano-banana-3 (--background transparent, a layers prompt, or --task upscale).
   └── Editable SVG logo or a short looping GIF? 2.6 does both: --output-format svg|gif.
 ```
 
@@ -127,7 +129,7 @@ For comics, storyboards and animated episodes where the same people appear in ma
 
 These keys are image-gen scoped. Don't reuse them for chat or embeddings, and never print them — load them into a variable, don't echo.
 
-**Local tools** (only for cutting Gemini outputs or existing images): `rembg` (`pip install "rembg[cli]" onnxruntime`), optionally ImageMagick.
+**Local tools** (optional: a free, offline fallback for cutouts, which Nano Banana 3 now does in one call): `rembg` (`pip install "rembg[cli]" onnxruntime`), optionally ImageMagick.
 
 ## Output convention
 
@@ -173,7 +175,7 @@ GPT Image 2, 2.5 and 2.6 (Flare and Sunburst) share token rates ($30/1M image ou
 
 ## Hebrew / RTL
 
-2.5 Sunburst and Flare rendered a Hebrew headline correctly in a 2026-10-02 test (right letters, right order, right direction, alongside English and a badge). Try direct rendering first; fall back to the composite workflow for long Hebrew lines or a required licensed typeface. Hebrew is **not** on Google's best-performance language list for Gemini image models — prefer GPT Image for Hebrew text. See [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
+2.5 Sunburst and Flare rendered a Hebrew headline correctly in a 2026-10-02 test (right letters, right order, right direction, alongside English and a badge). Try direct rendering first; fall back to the composite workflow for long Hebrew lines or a required licensed typeface. Hebrew is **not** on Google's best-performance language list for Gemini image models, Nano Banana 3 included — prefer GPT Image for Hebrew text (Nano Banana 3 passed one 2026-12-08 test, not enough to rely on). See [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
 
 ## When NOT to use this skill
 

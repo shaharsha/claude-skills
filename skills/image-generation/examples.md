@@ -116,7 +116,7 @@ CONSTRAINTS: Transparent background, no drop shadow. Suitable for a design
 system. No text, no watermark.
 ```
 
-Already have it on white (a Gemini output, or an older render)? Since this is pure monochrome line art, ImageMagick color-key works from any source and is sharper than rembg for 2-color line art:
+Already have it on white (an older Gemini output, or an older render)? Since this is pure monochrome line art, ImageMagick color-key works from any source and is sharper than rembg for 2-color line art:
 ```bash
 magick icon.png -fuzz 5% -transparent white icon-transparent.png
 ```

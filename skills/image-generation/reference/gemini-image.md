@@ -1,17 +1,42 @@
 # Google Gemini image models — operational reference
 
-Read this file before writing any prompt for a Gemini image model (`gemini-3.1-flash-image`, `gemini-3-pro-image`, `gemini-3.1-flash-lite-image`). Sources: Google AI image-generation docs (primary), Vertex AI docs, Google Cloud "Ultimate prompting guide for Nano Banana," DeepMind model cards.
+Read this file before writing any prompt for a Gemini image model (`gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3-pro-image`, `gemini-3.1-flash-lite-image`). Sources: Google AI image-generation docs (primary; `aistudio.google.com/docs/image-generation.md` returns markdown), the model pages, Vertex AI docs, Google Cloud "Ultimate prompting guide for Nano Banana," DeepMind model cards, and live tests made for this skill.
 
 ## API surface
 
 - **Endpoint:** `POST https://generativelanguage.googleapis.com/v1beta/models/{MODEL_ID}:generateContent`
 - **Auth:** `x-goog-api-key: $GEMINI_IMAGE_API_KEY`
 - **Model IDs:**
-  - `gemini-3.1-flash-image` (Nano Banana 2) — GA 2026-05-28
+  - `gemini-nano-banana-3` (Nano Banana 3) — released 2026-12-08, stable. Google's pick "for new projects"; the script's default. See the next section.
+  - `gemini-nano-banana-2.1` (Nano Banana 2.1) — the update to Nano Banana 2; same price as Nano Banana 3, none of its new features
+  - `gemini-3.1-flash-image` (Nano Banana 2) — GA 2026-05-28; Google now calls it "previous-generation"
   - `gemini-3-pro-image` (Nano Banana Pro) — GA 2026-05-28
   - `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite) — GA 2026-06-30; 1K only, returns JPEG, ~4 s, $0.034; not built for multi-reference or multi-turn editing
 
-  **Status changes (2026):** the `*-preview` IDs were shut down 2026-06-25 (the script refuses them); all Imagen models shut down 2026-08-17; `gemini-2.5-flash-image` reached shutdown 2026-10-02. Google now recommends its Interactions API, but `generateContent` on `v1beta` with `imageConfig` still works (verified 2026-10-02: 16:9 at 1K returned 1376×768). Thinking is always on; Flash and Lite accept `thinkingLevel` minimal/high, Pro has no level.
+  **Status changes (2026):** the `*-preview` IDs were shut down 2026-06-25 (the script refuses them); all Imagen models shut down 2026-08-17; `gemini-2.5-flash-image` reached shutdown 2026-10-02. Google now recommends its Interactions API, but `generateContent` on `v1beta` with `imageConfig` still works (verified 2026-10-02: 16:9 at 1K returned 1376×768). Thinking is always on; Nano Banana 3 and 2.1 accept `thinkingLevel` minimal/medium/high (default medium), Flash and Lite accept minimal/high, Pro has no level.
+
+## Nano Banana 3 — what's new and how the script calls it
+
+Nano Banana 3 is adapted from Gemini 3.6 Flash, with some capabilities from Gemini 4 Hydrogen; knowledge cutoff March 2026 (DeepMind model card). Everything below is Nano Banana 3 only and was verified live on 2026-12-08 through `scripts/gemini-image.sh`.
+
+| Feature | API field | Script flag | Verified result |
+|---|---|---|---|
+| Native transparency | `imageConfig.background`: `AUTO` (default), `OPAQUE`, `TRANSPARENT` | `--background transparent` | RGBA PNG, alpha 0-255, ~11 s at 1K |
+| Cut an object out of a photo | a `--ref` plus a prompt naming the object, with `TRANSPARENT` | `--ref photo.png --background transparent --prompt "Extract only the …"` | clean cup-and-saucer cutout, ~10 s; replaces rembg for most photos |
+| Layer decomposition | prompt asking for 3-6 named full-canvas layers, `background` left at `AUTO` | `--ref image.png --prompt "Decompose this image into N full-canvas registered layers: (1) the clean background … (2) …"` | Layer 0 opaque JPEG (inpainted background), Layers 1-N transparent PNGs at original positions; saved as `<name>`, `<name>-2`, … About $0.13 and ~33 s for 3-4 layers at 1K (each layer bills as an image) |
+| Layered SVG | `imageConfig.task: "SVG_LAYERING"` | `--task svg` | an SVG with live `<text>` and `<g>` groups plus a PNG preview, ~25 s. **The subjects are embedded PNGs, and fonts load from Google Fonts by `@import`**, so it is editable text over raster art, not vector paths. For a true vector logo use GPT Image 2.6 `--output-format svg` |
+| Upscale | `imageConfig.task: "UPSCALE"`, image-only input, no `aspectRatio` | `--task upscale --ref img.png --size 2K\|4K\|8K` | a 512² logo came back 1024² at `2K` and 2048² at `4K` (`4K` is 4× for inputs up to 2K-tier, billed at the tier actually produced: 2048² = $0.050), ~11 s. 8K needs a 2K-tier input: go 1K → 2K → 8K. Check the output size |
+| Hard-mask edit | `imageMetadata.referenceType`: `BASE_IMAGE` on the photo, `MASK` on a black/white PNG of the same size | `--ref photo.png --mask mask.png` | only the white area changed (cup → iced coffee), ~18 s |
+| 8K output | `imageSize: "8K"` | `--size 8K` | 11,340 image tokens ≈ $0.34; Google says to allow 300 s+ |
+| Thinking level | `thinkingConfig.thinkingLevel` | `--thinking minimal\|medium\|high` | 1K poster: `minimal` 8 s / ~400 thinking tokens; default `medium` 14 s / ~1,900; 2K `high` 30 s / ~3,500 |
+
+**Output format:** opaque results come back as **JPEG** unless you ask for PNG; transparent ones as PNG. The script corrects the file extension and says so.
+
+**Cost includes thinking.** Google's per-image prices ($0.034 at 1K, $0.050 at 2K, $0.113 at 4K, $0.34 at 8K) count only the image tokens. Thinking and text tokens bill at $7.50/1M and input at $1.50/1M, so a 1K poster cost ≈ $0.048 at the default level and ≈ $0.037 at `minimal`. The script prints the full cost per call.
+
+**Google's own comparison** (model card, thinking on, vs Nano Banana 2.1 and GPT-Image-2.5 Sunburst; GPT settings not stated): Nano Banana 3 led on text rendering (0.716 vs 0.652), transparency (0.93 vs 0.922), layered SVG (1093 vs 994), layer decomposition (1109 vs 997), character consistency and product consistency. GPT-Image-2.5 Sunburst led on color control (1146 vs 1033) and font control (1045 vs 1034), and Nano Banana 2.1 beat 3 on stylization (1098 vs 1040). Its visual-design lead over GPT (1015 vs 1012) is inside the error bars. Independent boards hadn't ranked it yet on 2026-12-08.
+
+**Known limitations (model card):** small text is "often blurry in 1K outputs"; masked or doodle edits follow instructions partly and can leave ink behind; edits sometimes keep the input pose; left/right gets confused.
 
 The bundled `scripts/gemini-image.sh` wraps this. See [../scripts/README.md](../scripts/README.md).
 
@@ -44,7 +69,7 @@ With reference images (inline base64):
 }
 ```
 
-With thinking mode (Flash only — Pro has thinking on by default):
+With a thinking level (Nano Banana 3/2.1: minimal/medium/high; Flash: minimal/high; Pro has no level):
 ```json
 {
   "generationConfig": {
@@ -57,27 +82,28 @@ With thinking mode (Flash only — Pro has thinking on by default):
 **Critical gotchas:**
 - `imageSize` value uses **uppercase K**: `"2K"` works, `"2k"` is rejected.
 - `aspectRatio` MUST be set in `imageConfig` — that is what controls the output shape. Google's own examples now also end the prose with "Aspect ratio 16:9."; repeating it in the text is harmless, but never rely on the text alone.
-- Output is always PNG, returned as base64 in `inline_data`. There is no URL-returning mode and no JPEG/WebP output mode.
+- Output is base64 in `inline_data`, never a URL. Nano Banana 3 returns JPEG for opaque images and PNG for transparent ones; Nano Banana 2 Lite returns JPEG; the others return PNG.
 - For multi-turn raw REST, you MUST echo `thought_signature` from the previous turn's response into the next turn's parts, or the call fails. The Python SDK's chat object handles this automatically.
 
-## Flash vs Pro — full spec
+## Nano Banana 3 vs Flash vs Pro — full spec
 
-| | Flash 3.1 | Pro 3 |
-|---|---|---|
-| Knowledge cutoff | Jan 2025 | Jan 2025 |
-| Input token limit | 131,072 | 65,536 |
-| Output token limit | 32,768 | 32,768 |
-| Reference images | up to 14 (10 objects + 4 characters) | up to 14 (6 objects + 5 characters + 3 style; 5 at high fidelity) |
-| Resolutions | 512, 1K (default), 2K, 4K — the API spells it `512`; `0.5K` now returns 400 | 1K (default), 2K, 4K |
-| Aspect ratios | 1:1, 1:4, 4:1, 1:8, 8:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9 | Same minus extreme (1:4, 4:1, 1:8, 8:1) |
-| Thinking mode | controllable (`minimal`/`high`) | on by default, not user-tunable |
-| Google Search grounding | web + image search | web only |
-| Character consistency | Good | Up to 5 people |
-| Cost / image | $0.045 (512) - $0.151 (4K) | $0.134 (1K-2K) - $0.24 (4K) |
-| SynthID watermark | always on | always on |
+| | Nano Banana 3 | Flash 3.1 | Pro 3 |
+|---|---|---|---|
+| Knowledge cutoff | Mar 2026 | Jan 2025 | Jan 2025 |
+| Input token limit | 131,072 | 131,072 | 65,536 |
+| Output token limit | 65,536 | 32,768 | 32,768 |
+| Reference images | up to 14 (10 objects + 4 characters) | up to 14 (10 objects + 4 characters) | up to 14 (6 objects + 5 characters + 3 style; 5 at high fidelity) |
+| Resolutions | 1K (default), 2K, 4K, 8K | 512, 1K (default), 2K, 4K — the API spells it `512`; `0.5K` now returns 400 | 1K (default), 2K, 4K |
+| Aspect ratios | 1:1, 1:4, 4:1, 1:8, 8:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9 | same | Same minus extreme (1:4, 4:1, 1:8, 8:1) |
+| Thinking mode | `minimal`/`medium` (default)/`high` | `minimal`/`high` | on by default, not user-tunable |
+| Google Search grounding | web + image search | web + image search | web only |
+| Transparency, layers, segmentation, SVG, upscale, hard mask | ✅ | — | — |
+| Cost / image | $0.034 (1K) - $0.34 (8K), plus thinking tokens | $0.045 (512) - $0.151 (4K) | $0.134 (1K-2K) - $0.24 (4K) |
+| SynthID watermark | always on (plus C2PA) | always on | always on |
 
-**Pick Pro when:** brand-critical final · 4K · text-heavy · multi-character (≤5 people) · reasoning-heavy composition · multi-language (non-RTL).
-**Pick Flash when:** exploration · high volume · 512 thumbnails · extreme aspect (1:4, 8:1) · image-search grounding · explicit `thinkingLevel: minimal` cost control.
+**Pick Nano Banana 3 (the default) for:** extreme aspect ratios (1:8…8:1) · search grounding · transparent assets · cutting objects out of existing photos · layer splits · upscaling to 4K/8K · masked edits · cheap Gemini drafts.
+**Pick Pro when:** multi-character (≤5 people) · style references (3 style slots) · skin-critical portrait comparisons.
+**Flash and 2.1** still work; Google points new projects to Nano Banana 3.
 
 ## Prompt structure — house rules
 
@@ -157,7 +183,7 @@ The API is *nominally* stateless per HTTP call, but the Python SDK's `chat` obje
 ## Reference images / style consistency
 
 **Limits (both models cap at 14):**
-- Flash: up to 10 object + 4 character images
+- Nano Banana 3 / 2.1 / Flash: up to 10 object + 4 character images
 - Pro: up to 6 object + 5 character images
 
 (Google doesn't document what classifies object vs character at the API level — the model decides internally. For brand work, treat all as "object" and stay under budget.)
@@ -197,20 +223,20 @@ Pro is the best-in-class model for text in images — ~94% character accuracy on
 
 ### Hebrew / Arabic / RTL
 
-**Known weak spot.** Hebrew is not on Google's best-performance language list for these models. Put Hebrew text on GPT Image instead; if the image must come from Gemini, use the two-stage workflow (text-free image + composite text). Google's own tip for any in-image text: generate the text first, then ask for the image with that text. See [hebrew-rtl.md](hebrew-rtl.md).
+**Known weak spot.** Hebrew is not on Google's best-performance language list for any of these models, Nano Banana 3 included. Nano Banana 3 did render "קפה של שכונה" correctly in one 2026-12-08 test (2:3, 1K, default thinking), but one run isn't evidence enough: put Hebrew text on GPT Image first; if the image must come from Gemini, use the two-stage workflow (text-free image + composite text). Google's own tip for any in-image text: generate the text first, then ask for the image with that text. See [hebrew-rtl.md](hebrew-rtl.md).
 
 ## Output controls
 
 | Control | How |
 |---|---|
 | Aspect ratio | `imageConfig.aspectRatio` — NOT in prompt text |
-| Resolution | `imageConfig.imageSize`: `"512"`, `"1K"`, `"2K"`, `"4K"`. Uppercase K mandatory |
+| Resolution | `imageConfig.imageSize`: `"512"`, `"1K"`, `"2K"`, `"4K"`, `"8K"` (Nano Banana 3). Uppercase K mandatory |
 | Modalities | `responseModalities`: `["TEXT", "IMAGE"]` standard; `["IMAGE"]` image-only (cleaner, slightly cheaper) |
-| Format | Always PNG in `inline_data`. No JPEG/WebP output |
+| Format | Base64 in `inline_data`. Nano Banana 3: JPEG when opaque, PNG when transparent (set `image/png` to force PNG) |
 | Count per call | Default 1; `candidateCount` is exposed but capped at 1 for these models. For N variants: parallel calls, OR ask "generate 4 variations arranged in a 2×2 grid on one canvas" and slice client-side |
 | Seed / determinism | Not documented. Lock via specific prompt + reference images, not a seed |
 | Watermark | SynthID always on, cannot be disabled via API |
-| Transparent background | **Not natively supported.** Generate on white, post-process with background removal (`rembg`, `remove.bg`, or run a follow-up Gemini turn: *"Remove the background from this image, output transparent"*) |
+| Transparent background | **Nano Banana 3:** `imageConfig.background: "TRANSPARENT"` (`--background transparent`) returns an RGBA PNG. Older models: generate on white and post-process with `rembg`, or pass the image to Nano Banana 3 with a prompt naming the object |
 
 ## Thinking mode
 
@@ -222,6 +248,7 @@ Pro is the best-in-class model for text in images — ~94% character accuracy on
 
 **How to enable / configure:**
 - **Pro:** thinking is on by default. Not user-tunable. You can set `includeThoughts: true` to inspect the reasoning trace.
+- **Nano Banana 3 and 2.1:** `thinkingLevel` `"minimal"`, `"medium"` (the API default; the script leaves it unset) or `"high"`. Google suggests prototyping at `minimal`/`medium` and raising to `high` for dense layouts or complex occlusions. Thinking tokens bill at $7.50/1M.
 - **Flash:** `thinkingConfig: { thinkingLevel: "minimal" | "high", includeThoughts: true|false }`. Use `"high"` for quality-sensitive jobs; `"minimal"` (default) for cost/latency.
 
 **Cost/latency impact:**
@@ -229,10 +256,14 @@ Pro is the best-in-class model for text in images — ~94% character accuracy on
 - Pro produces images in ~6-10s with thinking on.
 - On Flash, thinking tokens are **always billed** even if you hide the trace — `includeThoughts: false` saves bandwidth, not money.
 
-## Pricing (per image, AI Studio paid tier, April 2026)
+## Pricing (per image, AI Studio paid tier; Nano Banana 3 and 2.1 December 2026, others April 2026)
 
 | Model | Resolution | Per-image cost |
 |---|---|---|
+| Nano Banana 3 / 2.1 | 1K | $0.0336 + thinking |
+| Nano Banana 3 / 2.1 | 2K | $0.0504 + thinking |
+| Nano Banana 3 / 2.1 | 4K | $0.113 + thinking |
+| Nano Banana 3 | 8K | $0.340 + thinking |
 | Flash 3.1 | 512 | $0.045 |
 | Flash 3.1 | 1K | $0.067 |
 | Flash 3.1 | 2K | $0.101 |
@@ -241,15 +272,15 @@ Pro is the best-in-class model for text in images — ~94% character accuracy on
 | Pro 3 | 2K | $0.134 |
 | Pro 3 | 4K | $0.24 |
 
-Token rates: Flash $0.50/M input · $60/M output. Pro $2/M input · $120/M output (image), $12/M output (text).
+Token rates: Nano Banana 3 / 2.1 $1.50/M input · $30/M image output · $7.50/M text and thinking output. Flash $0.50/M input · $60/M output. Pro $2/M input · $120/M output (image), $12/M output (text).
 
 **Batch API** ≈ 50% off, 24h turnaround. Use for high-volume non-interactive jobs.
 
-**No free tier** for these models. Batch halves the price.
+**No free tier** for these models. Batch halves the price. Upscaling bills 1,120 input tokens per image plus the output tier actually produced.
 
 ## Failure modes
 
-1. **No transparent backgrounds.** Generate on white, post-process.
+1. **No transparent backgrounds before Nano Banana 3.** On older models generate on white and post-process; Nano Banana 3 does it natively.
 2. **Negative prompts backfire.** Use positive framing only.
 3. **Small text fidelity degrades** (<16pt rendered). Compose small text in post.
 4. **Arabic/Hebrew RTL shaping is unreliable** (Hebrew isn't on the best-performance list). Put Hebrew text on GPT Image, or use the text-free + composite workflow. See [hebrew-rtl.md](hebrew-rtl.md).
@@ -260,8 +291,9 @@ Token rates: Flash $0.50/M input · $60/M output. Pro $2/M input · $120/M outpu
 9. **Facts can be wrong even with Search grounding.** Always verify numbers on infographics.
 10. **Safety policies block:** deceptive imagery, real-person deepfakes without consent, explicit content. No per-prompt safety dial.
 11. **Thought signatures must be preserved** across multi-turn raw-REST calls.
-12. **`thinkingLevel="minimal"` on Flash doesn't save cost,** only latency — thinking tokens always billed.
-13. **Preview status** — both models can break/change. Pin your version, don't auto-upgrade silently.
+12. **`thinkingLevel="minimal"` on Flash doesn't save cost,** only latency — thinking tokens always billed. On Nano Banana 3 `minimal` does save money: fewer thinking tokens (~430 vs ~1,100-1,900 at 1K), which bill at $7.50/1M.
+13. **Model churn** — four Nano Banana generations shipped in 2026. Pin the model ID, and re-check Google's model list before trusting this file's defaults.
+15. **Nano Banana 3 "SVG" is not vector art** (2026-12-08 test): live `<text>` and `<g>` groups wrap embedded PNG subjects, and the font loads from Google Fonts at view time. Outline the text before sending to print.
 14. **Outpainting does not keep canvas placement** (Pro, 2026-10, one test). Given a sharp image in the middle of a taller canvas with blurred placeholder bands, Pro re-laid out the whole scene: it filled the bottom band well but left the top band blurry, and returned 1536x2752 (0.558, not exactly 9:16). Check every band, crop what it skipped, and resize to the exact aspect.
 
 ## Canonical examples by asset type (verbatim from Google)

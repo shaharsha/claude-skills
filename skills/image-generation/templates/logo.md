@@ -44,7 +44,7 @@ padding (25% on all sides), pure white background, crisp edges, suitable
 for SVG conversion.
 ```
 
-**Run with:** `--model flash --aspect 1:1 --size 1K` (`gemini-3.1-flash-image`, $0.067) or `--model lite` (`gemini-3.1-flash-lite-image`, $0.034, 1K only, returns JPEG). Promote the keeper with the Sunburst `max` edit above (`--ref` the Gemini draft).
+**Run with:** `--aspect 1:1 --size 1K` (Nano Banana 3, the default, ≈ $0.04 with thinking; add `--background transparent` for a cutout) or `--model lite` (`gemini-3.1-flash-lite-image`, $0.034, 1K only, returns JPEG). Promote the keeper with the Sunburst `max` edit above (`--ref` the Gemini draft).
 
 ## For brand-consistent variant set (multiple logos in same style)
 
