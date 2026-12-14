@@ -33,7 +33,7 @@ episode.py PROJECT panels final p01 p02  # promote the approved ones
 ```
 With `"images": {"provider": "gemini"}` the same commands use Nano Banana 3 instead (about $0.07 per 2K panel, ~30 s); see the config reference. A real photo is a panel too: save it as `panels/final/<id>.png`.
 - **Gate:** every panel, on a sheet. A recurring room or prop is described once and pasted verbatim (see image-generation, multi-character scenes).
-- **Check that the still is physically possible before you animate it.** The clip model keeps what the still shows, so a still that is wrong stays wrong: a notebook seen from the back with its pages visible, a phone already at the ear in a shot where it should ring first. Redraw the still; don't try to fix it in the motion prompt.
+- **Check that the still is physically possible before you animate it.** The clip model keeps what the still shows, so a still that is wrong stays wrong: a notebook showing both its back cover and its open pages, a phone already at the ear in a shot where it should ring first. Redraw the still; don't try to fix it in the motion prompt.
 - **Text that must sit on an object** (a name written on a page, a sign) comes out garbled from every image model in Hebrew and often in English. Composite it onto the finished still yourself, in the object's perspective, and tell the clip model that the writing never changes.
 - **Cost:** about $0.25-0.30 per panel with retakes.
 
