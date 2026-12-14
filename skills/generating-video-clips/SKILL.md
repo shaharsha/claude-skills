@@ -113,4 +113,4 @@ Details, model choice and failure cases: `references/lipsync.md`.
 - [image-generation](../image-generation): the stills (character cards, panels).
 - [elevenlabs-tts](../elevenlabs-tts): the dialogue the mouths sync to.
 - [viewing-videos](../viewing-videos): frame extraction for reviewing clips.
-- [producing-animated-episodes](../producing-animated-episodes): the whole episode workflow that uses these clips.
+- [producing-story-videos](../producing-story-videos): the whole story-video workflow (episodes, photo stories) that uses these clips.

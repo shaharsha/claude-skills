@@ -23,7 +23,7 @@ This installs all 28 skills as one plugin. Or pick a subset:
 /plugin install engineering-decisions@shaharsha-skills  # tech-design-doc + pair-intelligence
 /plugin install building-agents@shaharsha-skills        # prompt-engineer + writing-project-instructions + reviving-sessions
 /plugin install utilities@shaharsha-skills              # namecheap-domains + office-render + viewing-videos + proton-pass + tavily-extract + downloading-ktuvit-subtitles + fixing-hebrew-subtitles
-/plugin install video-production@shaharsha-skills       # generating-video-clips + producing-animated-episodes
+/plugin install video-production@shaharsha-skills       # generating-video-clips + producing-story-videos
 ```
 
 Or install one skill by its name:
@@ -63,7 +63,7 @@ Or install one skill by its name:
 /plugin install pair-intelligence@shaharsha-skills
 /plugin install reviving-sessions@shaharsha-skills
 /plugin install generating-video-clips@shaharsha-skills
-/plugin install producing-animated-episodes@shaharsha-skills
+/plugin install producing-story-videos@shaharsha-skills
 ```
 
 </details>
@@ -140,7 +140,7 @@ Each links to its own README — what it does, why it exists, install, and the g
 | Skill | What it does |
 |---|---|
 | [generating-video-clips](skills/generating-video-clips) | Still to short clip with Gemini Omni, takes reviewed on frame sheets, and mouths lip-synced to your own dialogue with Sync 3 on fal, one speaker per part, frame-exact. |
-| [producing-animated-episodes](skills/producing-animated-episodes) | A voiced, subtitled, animated, lip-synced vertical episode from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue. |
+| [producing-story-videos](skills/producing-story-videos) | A voiced, subtitled story video, an animated episode or a couple's or family story told from their photos, from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue. |
 
 ## How they compose
 
@@ -156,7 +156,7 @@ A few of these are designed to work together:
 - `deck-to-video` reuses the per-slide mp3s (and `elevenlabs-tts`' forced alignment for subtitles) and `office-render`'s real-PowerPoint PDF — the pptx and the video sound and look identical.
 - `self-presenting-decks` is the map over the whole chain: pptx authoring → `office-render` → `narrating-pptx` (+ `elevenlabs-tts`) → `deck-to-video`.
 - `generating-video-clips` animates `image-generation`'s panels and lip-syncs them to `elevenlabs-tts` dialogue.
-- `producing-animated-episodes` drives `image-generation` (cards, panels), `elevenlabs-tts` (voices, music, SFX) and `generating-video-clips` (clips, lip-sync) from one config.
+- `producing-story-videos` drives `image-generation` (cards, panels), `elevenlabs-tts` (voices, music, SFX) and `generating-video-clips` (clips, lip-sync) from one config.
 
 ---
 

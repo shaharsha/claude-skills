@@ -6,12 +6,12 @@
   },
   "metadata": {
     "description": "Agent skills by Shahar Shavit for Claude Code, Codex, Cursor, and other Agent-Skills-compatible harnesses",
-    "version": "1.21.0"
+    "version": "1.22.0"
   },
   "plugins": [
     {
       "name": "shaharsha-skills",
-      "description": "All 28 agent skills - gdoc-sync, gslides-sync, gsheets, presentation-generator, elevenlabs-tts, elevenlabs-stt, narrating-pptx, deck-to-video, self-presenting-decks, writing-plainly, brand-system, brand-assets, image-generation, prompt-engineer, writing-project-instructions, tech-design-doc, namecheap-domains, office-render, viewing-videos, proton-pass, excalidraw-diagrams, tavily-extract, pair-intelligence, reviving-sessions, generating-video-clips, producing-animated-episodes, downloading-ktuvit-subtitles, fixing-hebrew-subtitles",
+      "description": "All 28 agent skills - gdoc-sync, gslides-sync, gsheets, presentation-generator, elevenlabs-tts, elevenlabs-stt, narrating-pptx, deck-to-video, self-presenting-decks, writing-plainly, brand-system, brand-assets, image-generation, prompt-engineer, writing-project-instructions, tech-design-doc, namecheap-domains, office-render, viewing-videos, proton-pass, excalidraw-diagrams, tavily-extract, pair-intelligence, reviving-sessions, generating-video-clips, producing-story-videos, downloading-ktuvit-subtitles, fixing-hebrew-subtitles",
       "source": "./",
       "strict": false,
       "skills": [
@@ -40,7 +40,7 @@
         "./skills/pair-intelligence",
         "./skills/reviving-sessions",
         "./skills/generating-video-clips",
-        "./skills/producing-animated-episodes",
+        "./skills/producing-story-videos",
         "./skills/downloading-ktuvit-subtitles",
         "./skills/fixing-hebrew-subtitles"
       ]
@@ -118,7 +118,7 @@
       "strict": false,
       "skills": [
         "./skills/generating-video-clips",
-        "./skills/producing-animated-episodes"
+        "./skills/producing-story-videos"
       ]
     },
     {
@@ -347,12 +347,21 @@
       ]
     },
     {
-      "name": "producing-animated-episodes",
-      "description": "Only the producing-animated-episodes skill. A voiced, subtitled, animated, lip-synced vertical episode from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue.",
+      "name": "producing-story-videos",
+      "description": "Only the producing-story-videos skill. A voiced, subtitled story video - an animated episode, or a couple's or family story told from their photos - from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue.",
       "source": "./",
       "strict": false,
       "skills": [
-        "./skills/producing-animated-episodes"
+        "./skills/producing-story-videos"
+      ]
+    },
+    {
+      "name": "producing-animated-episodes",
+      "description": "Renamed to producing-story-videos; this installs it. A voiced, subtitled story video - an animated episode, or a couple's or family story told from their photos - from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/producing-story-videos"
       ]
     },
     {

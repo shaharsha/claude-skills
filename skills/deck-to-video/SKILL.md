@@ -174,4 +174,4 @@ if key in cache: os.link(cache[key], path); continue
 
 ## Related skills
 
-- [producing-animated-episodes](../producing-animated-episodes): voiced, animated episodes with characters, built on the same ffmpeg lessons.
+- [producing-story-videos](../producing-story-videos): voiced, animated episodes with characters, built on the same ffmpeg lessons.

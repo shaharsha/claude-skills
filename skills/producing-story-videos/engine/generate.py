@@ -9,7 +9,7 @@ SKILLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 def tool(skill, *rel):
     p = os.path.join(SKILLS, skill, *rel)
     if not os.path.exists(p):
-        raise SystemExit(f"missing {p}: install the {skill} skill next to producing-animated-episodes")
+        raise SystemExit(f"missing {p}: install the {skill} skill next to producing-story-videos")
     return p
 
 
