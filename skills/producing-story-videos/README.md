@@ -30,6 +30,8 @@ One-off scripts rediscover each of these. This skill holds the workflow, the app
   - a review sheet per shot, and a chat-app delivery encode
 - **References**: script writing, the config schema, a QA checklist, troubleshooting.
 - **Templates**: a script, a character bible, and a complete small example episode.
+- **Helpers** (`scripts/`): review sheets for a batch of clips, lip-sync face points found by Gemini, and a long take cut into consecutive subtitled lines.
+- **Image models**: GPT Image by default, or Nano Banana 3 with one setting (`images.provider`). Real photos can be panels as they are.
 
 ## Install
 
@@ -48,7 +50,7 @@ It drives three sibling skills, which must sit next to it: [image-generation](..
 
 - Python 3 with `pip install -r requirements.txt`: Pillow built with RAQM (for Hebrew and Arabic) and numpy. OpenCV is optional, for equal face sizes in the group shot.
 - ffmpeg 7 or newer.
-- Keys in env vars: `OPENAI_IMAGE_API_KEY`, `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY`.
+- Keys in env vars: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (lip-sync), and `OPENAI_IMAGE_API_KEY` unless images come from Nano Banana 3.
 
 ## Quick start
 

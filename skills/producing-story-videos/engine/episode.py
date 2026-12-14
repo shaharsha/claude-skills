@@ -39,7 +39,14 @@ def check(ep):
             blockers.append(f"font '{k}' missing: {ep.font(k)}")
     for lid in ep.lines:
         if not os.path.exists(ep.line_audio(lid)):
-            blockers.append(f"line audio missing: {ep.line_audio(lid)} (episode.py lines)")
+            src = ep.lines[lid].get("split_from")
+            how = f"scripts/split_line.py PROJECT {src} ..." if src else "episode.py lines"
+            blockers.append(f"line audio missing: {ep.line_audio(lid)} ({how})")
+        fx = ep.lines[lid].get("voice_fx")
+        if fx and fx not in generate.VOICE_FX:
+            blockers.append(f'line {lid}: unknown voice_fx "{fx}" (use one of {sorted(generate.VOICE_FX)})')
+    if ep.data.get("images", {}).get("provider", "openai") not in ("openai", "gemini"):
+        blockers.append('images.provider must be "openai" or "gemini"')
     for s in ep.shots:
         img = s["img"]
         need = []
