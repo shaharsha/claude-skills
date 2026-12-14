@@ -40,3 +40,21 @@ def test_speaker_description_order():
     assert LP.describe(data, "S06", "maya") == "the person wearing a red jacket"
     assert LP.describe(data, "S06", "ido") == "the tall man with curly hair"
     assert LP.describe(data, "S06", "noa") == "the girl in the yellow dress"
+
+
+def test_review_clips_reads_name_anywhere():
+    assert RC.parse_args(["S05", "--name", "b1", "S06"]) == ("b1", ["S05", "S06"])
+    assert RC.parse_args([]) == ("sheet", [])
+
+
+def test_write_faces_merges_into_the_current_file_and_keeps_indent(tmp_path):
+    import json
+    p = tmp_path / "episode.json"
+    p.write_text(json.dumps({"title": "x", "lipsync": {"faces": {"S01|0": [1, 2]}}}, indent=2))
+    data = json.loads(p.read_text())
+    data["title"] = "edited by someone else"           # a change made while the Gemini calls ran
+    p.write_text(json.dumps(data, indent=2))
+    LP.write_faces(str(p), {"S02|0": [3, 4]})
+    out = p.read_text()
+    assert json.loads(out) == {"title": "edited by someone else", "lipsync": {"faces": {"S01|0": [1, 2], "S02|0": [3, 4]}}}
+    assert '\n  "title"' in out and not (tmp_path / "episode.json.tmp").exists()

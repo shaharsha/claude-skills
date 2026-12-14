@@ -55,7 +55,7 @@ python3 <elevenlabs-tts>/scripts/check_tags_spoken.py audio/lines_raw/parts/_scr
 ```
 A take that fails is not processed, and the command ends with the failed ids and a non-zero exit: rerun just those (`lines 02-2`). The other lines are already done.
 
-A line marked `voice_fx` (`"thought"` for an inner voice, `"phone"` for a voice on a call) gets the effect last; the clean take stays in `<lines>/_dry/`. A long speech that should read as several subtitles: generate it as one line, then cut it with `python3 <this-skill-dir>/scripts/split_line.py PROJECT <source id> <part ids...>` (see the config reference). Generate the whole speech as one take even when you will show it in parts: separate takes change the voice's energy between subtitles.
+A line marked `voice_fx` (`"thought"` for an inner voice, `"phone"` for a voice on a call) gets the effect after trim and before level; the take without it is copied to `<lines>/_dry/`. A long speech that should read as several subtitles: generate it as one line, list its parts with `split_from` (never voiced by `lines`), then cut it with `python3 <this-skill-dir>/scripts/split_line.py PROJECT <source id> <part ids...>` (see the config reference). Generate the whole speech as one take even when you will show it in parts: separate takes change the voice's energy between subtitles.
 
 Read the leak check's transcripts, not only its verdict. Two things it passes that sound wrong: a stretched sound written as repeated letters ("Ahhh", "אחחח") often comes out as the word said twice, and a word the voice repeats on its own ("the door, the door") counts as close enough. Rewrite and regenerate those lines.
 - **Gate:** the full set by ear, with timestamps. For names and loanwords, use A/B files (elevenlabs-tts `ab_concat.py`), and put the winning spelling in `pronounce`.
@@ -104,6 +104,7 @@ First list the shots in `episode.json` (`"lipsync": {"shots": ["S05"]}`): `plan`
 episode.py PROJECT lipsync plan          # the parts: one speaker each
 episode.py PROJECT lipsync prep          # cut the parts, write each part's middle frame
 python3 <this-skill-dir>/scripts/lipsync_points.py PROJECT   # Gemini boxes each speaker's face; writes lipsync.faces
+#   (existing points are kept: after a new take or prep of S05, run it as `... PROJECT S05 --force`)
 # read review/lipsync_points_N.jpg; for any wrong or missing point, read video/lipsync/parts/<shot>_<k>_mid.png,
 # pick a pixel on the speaker's face, confirm it with
 #   python3 <generating-video-clips>/scripts/take_sheet.py point video/lipsync/parts/S05_0.mp4 check.jpg --frame <mid> --xy 410,560

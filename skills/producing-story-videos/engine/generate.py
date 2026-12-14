@@ -103,7 +103,7 @@ def voice_of(ep, lid, who):
 def line_jobs(ep, only=None):
     groups, jobs = ep.data.get("groups", {}), []
     for l in ep.data.get("lines", []):
-        if only and l["id"] not in only:
+        if (only and l["id"] not in only) or l.get("split_from"):  # a part is cut from its source's take, never voiced
             continue
         text = pron(ep, l["text"])
         if l["id"] in groups:  # a crowd line: one take per voice, mixed later
@@ -162,7 +162,8 @@ def _need(var):
         raise SystemExit(f"set {var} first")
 
 
-ASPECTS = {"2:3": 2 / 3, "9:16": 9 / 16, "16:9": 16 / 9, "3:2": 3 / 2, "1:1": 1.0, "3:4": 3 / 4, "4:3": 4 / 3}
+ASPECTS = {"2:3": 2 / 3, "9:16": 9 / 16, "16:9": 16 / 9, "3:2": 3 / 2, "1:1": 1.0, "3:4": 3 / 4, "4:3": 4 / 3,
+           "4:5": 4 / 5, "5:4": 5 / 4, "21:9": 21 / 9}
 
 
 def gemini_args(args, cfg):
@@ -192,13 +193,17 @@ def gemini_args(args, cfg):
     return [base + ["--output", out if j == 0 else f"{stem}-{j + 1}{ext}"] for j in range(n)]
 
 
+def _jpg_of(root, out):
+    return os.path.splitext(os.path.join(root, out))[0] + ".jpg"
+
+
 def _as_png(root, out):
-    """Nano Banana 3 returns opaque images as JPEG and gemini-image.sh saves them as .jpg: the engine reads .png."""
-    p = os.path.join(root, out)
-    jpg = os.path.splitext(p)[0] + ".jpg"
-    if not os.path.exists(p) and os.path.exists(jpg):
+    """Nano Banana 3 returns opaque images as JPEG and gemini-image.sh saves them as .jpg: the engine reads .png.
+    A new image replaces the old .png (run_images deletes any stale .jpg before the call)."""
+    jpg = _jpg_of(root, out)
+    if os.path.exists(jpg):
         from PIL import Image
-        Image.open(jpg).convert("RGB").save(p, "PNG")
+        Image.open(jpg).convert("RGB").save(os.path.join(root, out), "PNG")
         os.remove(jpg)
 
 
@@ -220,6 +225,8 @@ def run_images(ep, arglists, workers=5):
     def one(args):
         out = args[args.index("--output") + 1]
         os.makedirs(os.path.join(ep.root, os.path.dirname(out)), exist_ok=True)
+        if gemini and os.path.exists(_jpg_of(ep.root, out)):
+            os.remove(_jpg_of(ep.root, out))  # a leftover from an earlier call must not pass for this one's output
         r = subprocess.run(["bash", script, *args], cwd=ep.root, capture_output=True, text=True)
         if gemini and not r.returncode:
             _as_png(ep.root, out)
@@ -251,7 +258,8 @@ def tts_cmd(V, gen, js, voice, work):
 def check_line_paths(ep):
     """Tempo, trim and level write processed copies: raw and processed lines must live in different folders."""
     V = ep.data.get("voice", {})
-    processed = V.get("tempo", 1.0) != 1.0 or any(l.get("trim") or l.get("level") for l in ep.data.get("lines", []))
+    processed = V.get("tempo", 1.0) != 1.0 or any(l.get("trim") or l.get("level") or l.get("voice_fx")
+                                                  for l in ep.data.get("lines", []))
     if processed and os.path.abspath(ep.path("lines_raw")) == os.path.abspath(ep.path("lines")):
         raise SystemExit("paths.lines_raw and paths.lines are the same folder, so tempo/trim/level would be skipped or "
                          "applied twice: give them different folders (defaults: audio/lines_raw and audio/lines)")
@@ -309,7 +317,8 @@ def run_lines(ep, only=None, workers=4):
             print(f"  {clip}: {'OK' if not err else 'FAIL ' + ' '.join(err)}", flush=True)
             if err:
                 failed.add(clip.split("__")[0])  # a crowd line fails with any of its voices
-    ids = [l["id"] for l in ep.data["lines"] if (not only or l["id"] in only) and l["id"] not in failed]
+    ids = [l["id"] for l in ep.data["lines"]
+           if (not only or l["id"] in only) and l["id"] not in failed and not l.get("split_from")]
     for lid in ids:
         if lid in groups:  # crowd: stagger the voices 0-160 ms apart
             parts = [os.path.join(raw, "parts", f"{lid}__{k}.mp3") for k in groups[lid]]
@@ -334,18 +343,18 @@ def run_lines(ep, only=None, workers=4):
         json.dump({l["id"]: pron(ep, l["text"]) for l in ep.data["lines"] if l["id"] in flagged["trim"]},
                   open(js, "w", encoding="utf-8"), ensure_ascii=False)
         subprocess.run([sys.executable, tool("elevenlabs-tts", "scripts", "trim_to_words.py"), js, keep, final, "--prefix", ""])
+    fx = {l["id"]: voice_fx_filter(l["voice_fx"]) for l in ep.data["lines"] if l.get("voice_fx") and l["id"] in ids}
+    if fx:  # after trim, before level (so a leveled line keeps its level); the take without it stays in <lines>/_dry/
+        dry = os.path.join(final, "_dry"); os.makedirs(dry, exist_ok=True)
+        for lid, af in fx.items():
+            shutil.copy(os.path.join(final, f"{lid}.mp3"), os.path.join(dry, f"{lid}.mp3"))
+            _ff("-i", os.path.join(dry, f"{lid}.mp3"), "-af", af, "-ar", "44100", "-b:a", "160k", os.path.join(final, f"{lid}.mp3"))
     if flagged["level"]:
         keep = os.path.join(final, "_pre_level"); os.makedirs(keep, exist_ok=True)
         for lid in flagged["level"]:
             shutil.copy(os.path.join(final, f"{lid}.mp3"), os.path.join(keep, f"{lid}.mp3"))
         subprocess.run([sys.executable, tool("elevenlabs-tts", "scripts", "level_clips.py"), keep, final,
                         "--target", str(V.get("level_target", -18)), "--only", *flagged["level"]])
-    fx = {l["id"]: voice_fx_filter(l["voice_fx"]) for l in ep.data["lines"] if l.get("voice_fx") and l["id"] in ids}
-    if fx:  # last, on the finished line; the clean take stays in <lines>/_dry/ for a later change of effect
-        dry = os.path.join(final, "_dry"); os.makedirs(dry, exist_ok=True)
-        for lid, af in fx.items():
-            shutil.copy(os.path.join(final, f"{lid}.mp3"), os.path.join(dry, f"{lid}.mp3"))
-            _ff("-i", os.path.join(dry, f"{lid}.mp3"), "-af", af, "-ar", "44100", "-b:a", "160k", os.path.join(final, f"{lid}.mp3"))
     if failed:
         bad = sorted(failed)
         print(f"  {len(bad)} line(s) failed: {bad}; their old files were left as they were. "

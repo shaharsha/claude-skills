@@ -56,6 +56,7 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 - `panel_name`: the name used inside image prompts (Latin letters work best).
 - `refs`: face-crop stems in `faces/`. Leave empty for a character described only by text.
 - `likeness`, `body`, `pose`, `outfit`, `background`, `face_adjust`: the card prompt fields (see image-generation, characters from photos).
+- `look` (optional): how to point at this character in a frame without a name ("the tall man in the blue jacket"); `scripts/lipsync_points.py` uses it, else `outfit`.
 
 `speakers`: `{"ALL": {"display": "everyone", "color": "#FFFFFF"}}`. A line's `who` must be a character or a speaker. A narrator is a speaker with a voice, never drawn: `{"narrator": {"display": null, "voice": "<voice id>"}}`; `display: null` shows its subtitles without a name pill.
 
@@ -67,8 +68,8 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 - `id` is `<scene>-<n>`. Time references use it (below).
 - `text` keeps the audio tags. Subtitles show it with the tags stripped (a line that is only tags gets no subtitle).
 - `trim: true` cuts the clip to its aligned words after generation; `level: true` levels it to `voice.level_target`. Use both for one-word lines.
-- `voice_fx`: an effect applied last, on the finished line: `"thought"` (a soft double echo for an inner voice) or `"phone"` (telephone band, for a voice heard on a call). The clean take stays in `<lines>/_dry/`, so changing or removing the effect needs no new take. Leave lip-sync off for a thought: no mouth moves.
-- A long speech reads best as several short subtitles. Generate it as one line, add its parts as separate lines whose texts joined are the take's words, and run `scripts/split_line.py PROJECT <source id> <part ids...>`: it cuts the take at the quiet points between the parts. Put the part ids in the shot.
+- `voice_fx`: an effect applied when `lines` makes the line, after trim and before level: `"thought"` (a soft double echo for an inner voice) or `"phone"` (telephone band, for a voice heard on a call). The take without the effect is copied to `<lines>/_dry/` for reference; changing or removing the effect means running `lines <id>` again, which makes a new take. Leave lip-sync off for a thought: no mouth moves.
+- A long speech reads best as several short subtitles. Generate it as one line, add its parts as separate lines with `"split_from": "<source id>"` whose texts joined are the take's words, and run `scripts/split_line.py PROJECT <source id> <part ids...>`: it cuts the take at the quiet points between the parts. Put the part ids in the shot. `lines` never voices a line with `split_from`; after a new take of the source, run `split_line.py` again.
 
 `groups`: `{"19-7": ["maya", "ido", "noa"]}` makes line 19-7 a crowd: one take per listed voice, mixed 0-160 ms apart.
 
@@ -135,7 +136,7 @@ Every font key a used style or the subtitles name must be in `fonts` (`check` bl
 
 `tablet`: `{"w": 980, "h": 1500, "blur": 28, "dim": 0.45, "dim_color": [10, 12, 20], "radius": 60, "inset": 28, "screen_radius": 40, "lift": 40}`.
 
-`lipsync`: `{"shots": ["S05"], "skip": [["S05", "05-3"]], "faces": {"S05|0": [400, 520]}, "look": {"S05|maya": "the woman on the LEFT"}}`. Face points are pixels in the clip's own size, on the part's middle frame. `scripts/lipsync_points.py` fills `faces` for you; `look` tells it how to describe a speaker (per shot `"<shot>|<speaker>"`, or per speaker), and without it a character's `look` or `outfit` is used.
+`lipsync`: `{"shots": ["S05"], "skip": [["S05", "05-3"]], "faces": {"S05|0": [400, 520]}, "look": {"S05|maya": "the woman on the LEFT"}}`. Face points are pixels in the clip's own size, on the part's middle frame. `scripts/lipsync_points.py` fills `faces` for you (it leaves existing points alone: after a new take or `lipsync prep` of a shot, run it with that shot's id and `--force`); `look` tells it how to describe a speaker (per shot `"<shot>|<speaker>"`, or per speaker), and without it a character's `look` or `outfit` is used.
 
 ## images
 

@@ -52,6 +52,19 @@ def box_to_point(box, w, h):
     return [round((x0 + x1) / 2 / 1000 * w), round((y0 + y1) / 2 / 1000 * h)]
 
 
+def write_faces(path, found):
+    """Merge new points into episode.json as it is NOW (re-read after the Gemini calls, so edits made meanwhile
+    survive), keep its indent, and replace the file in one step."""
+    raw = open(path, encoding="utf-8").read()
+    data = json.loads(raw)
+    data.setdefault("lipsync", {}).setdefault("faces", {}).update(found)
+    m = re.search(r"\n( +)\"", raw)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=len(m.group(1)) if m else None)
+    os.replace(tmp, path)
+
+
 def ask(png, who, key, model):
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "image/png",
                                                      "data": base64.b64encode(open(png, "rb").read()).decode()}},
@@ -79,7 +92,7 @@ def main():
     path = os.path.join(ep.root, "episode.json")
     data = json.load(open(path, encoding="utf-8"))
     faces = data.setdefault("lipsync", {}).setdefault("faces", {})
-    parts_dir, jobs = ep.path("lipsync", "parts"), []
+    parts_dir, jobs, kept = ep.path("lipsync", "parts"), [], []
     for pf in sorted(glob.glob(os.path.join(parts_dir, "*_plan.json"))):
         plan = json.load(open(pf))
         sid = plan["id"]
@@ -87,9 +100,19 @@ def main():
             continue
         for p in plan["parts"]:
             k = f"{sid}|{p['k']}"
-            if p["skip"] or (k in faces and not force):
+            png = os.path.join(parts_dir, f"{sid}_{p['k']}_mid.png")
+            if p["skip"]:
                 continue
-            jobs.append((k, os.path.join(parts_dir, f"{sid}_{p['k']}_mid.png"), describe(data, sid, p["speaker"]), p["speaker"]))
+            if k in faces and not force:
+                kept.append(k)
+                continue
+            if not os.path.exists(png):
+                print(f"  {k}: no middle frame {png}; run `episode.py PROJECT lipsync prep {sid}` first")
+                continue
+            jobs.append((k, png, describe(data, sid, p["speaker"]), p["speaker"]))
+    if kept:
+        print(f"  {len(kept)} part(s) already have a point and were not checked again. After a new take or a "
+              f"new prep of a shot, pass its id with --force: {', '.join(kept[:8])}{' ...' if len(kept) > 8 else ''}")
 
     def one(j):
         try:
@@ -115,8 +138,9 @@ def main():
         d.ellipse([pt[0] - 9, pt[1] - 9, pt[0] + 9, pt[1] + 9], fill=(255, 0, 0))
         d.text((10, 10), f"{k} {speaker}", font=fnt, fill=(255, 255, 0))
         tiles.append(im.resize((240, round(240 * H / W))))
-    json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"{sum(1 for j in jobs if j[0] in faces)}/{len(jobs)} face points written to episode.json lipsync.faces")
+    found = {j[0]: faces[j[0]] for j in jobs if j[0] in faces}
+    write_faces(path, found)
+    print(f"{len(found)}/{len(jobs)} face points written to episode.json lipsync.faces")
     os.makedirs(os.path.join(ep.root, "review"), exist_ok=True)
     for n in range(0, len(tiles), 24):
         part = tiles[n:n + 24]

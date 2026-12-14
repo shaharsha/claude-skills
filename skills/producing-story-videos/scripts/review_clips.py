@@ -53,15 +53,23 @@ def font(size):
     return ImageFont.load_default()
 
 
+def parse_args(args):
+    """(sheet name, clip ids): --name NAME may come anywhere after the project."""
+    args, name = list(args), "sheet"
+    if "--name" in args:
+        i = args.index("--name")
+        name = args[i + 1]
+        del args[i:i + 2]
+    return name, args
+
+
 def main():
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
     import config
     ep = config.load(args.pop(0))
-    name = "sheet"
-    if args[:1] == ["--name"]:
-        name, args = args[1], args[2:]
+    name, args = parse_args(args)
     clips, out_dir = ep.path("clips"), os.path.join(ep.root, "review", "clips")
     ids = args or sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(clips, "*.mp4"))
                          if not re.search(r"_t\d+$", os.path.basename(p)[:-4]))

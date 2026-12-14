@@ -318,3 +318,43 @@ def test_voice_fx_is_applied_after_processing_and_keeps_a_dry_copy(tiny, tmp_pat
     assert not os.path.exists(tiny.path("lines", "_dry", "02-2.mp3"))
     echo = timeline.adur(tiny.path("lines", "01-1.mp3"))
     assert echo > timeline.adur(tiny.path("lines", "_dry", "01-1.mp3"))  # the echo tail makes it a little longer
+
+
+def test_gemini_regeneration_replaces_the_old_image(tiny, tmp_path, monkeypatch):
+    from PIL import Image
+    tiny.root = str(tmp_path)
+    tiny.data["images"] = {"provider": "gemini"}
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    os.makedirs(tmp_path / "panels/final")
+    Image.new("RGB", (8, 8), (255, 0, 0)).save(tmp_path / "panels/final/p01.png")     # last round's image
+    Image.new("RGB", (8, 8), (255, 0, 0)).save(tmp_path / "panels/final/p01.jpg")     # a stale leftover
+
+    def fake_run(cmd, cwd=None, capture_output=True, text=True):
+        Image.new("RGB", (8, 8), (0, 0, 255)).save(os.path.join(cwd, "panels/final/p01.jpg"), "JPEG")
+        class R: returncode, stderr = 0, ""
+        return R()
+
+    monkeypatch.setattr(G.subprocess, "run", fake_run)
+    G.run_images(tiny, [["--size", "1152x2048", "--output", "panels/final/p01.png", "--prompt", "P"]])
+    r, g, b = Image.open(tmp_path / "panels/final/p01.png").convert("RGB").getpixel((4, 4))
+    assert b > 200 and r < 60 and not os.path.exists(tmp_path / "panels/final/p01.jpg")
+
+
+def test_split_parts_are_not_sent_to_tts(tiny):
+    tiny.data["lines"].append({"id": "02-2a", "who": "ido", "text": "לא", "split_from": "02-2"})
+    assert "02-2a" not in [c for c, _, _ in G.line_jobs(tiny)]
+
+
+def test_split_parts_survive_a_full_lines_run(tiny, tmp_path, monkeypatch):
+    fake_tts(monkeypatch, tmp_path, "")
+    tiny.data["lines"].append({"id": "02-2a", "who": "ido", "text": "לא", "split_from": "02-2"})
+    tone(tiny.path("lines", "02-2a.mp3"), 2.0)
+    assert G.run_lines(tiny) == []
+    assert timeline.adur(tiny.path("lines", "02-2a.mp3")) > 1.5   # the cut part was left alone
+
+
+def test_voice_fx_counts_as_processing(tiny):
+    tiny.data["lines"][0]["voice_fx"] = "phone"
+    tiny.paths["lines_raw"] = tiny.paths["lines"] = "audio/x"   # the effect would overwrite the raw take
+    with pytest.raises(SystemExit):
+        G.check_line_paths(tiny)
