@@ -40,6 +40,11 @@ def check(ep):
     for lid in ep.lines:
         if not os.path.exists(ep.line_audio(lid)):
             blockers.append(f"line audio missing: {ep.line_audio(lid)} (episode.py lines)")
+        fx = ep.lines[lid].get("voice_fx")
+        if fx and fx not in generate.VOICE_FX:
+            blockers.append(f'line {lid}: unknown voice_fx "{fx}" (use one of {sorted(generate.VOICE_FX)})')
+    if ep.data.get("images", {}).get("provider", "openai") not in ("openai", "gemini"):
+        blockers.append('images.provider must be "openai" or "gemini"')
     for s in ep.shots:
         img = s["img"]
         need = []

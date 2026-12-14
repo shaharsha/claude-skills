@@ -31,7 +31,10 @@ episode.py PROJECT chars final maya ido  # promote approved cards (Sunburst max)
 episode.py PROJECT panels draft          # 2+ characters: Sunburst high, otherwise Flare
 episode.py PROJECT panels final p01 p02  # promote the approved ones
 ```
+With `"images": {"provider": "gemini"}` the same commands use Nano Banana 3 instead (about $0.07 per 2K panel, ~30 s); see the config reference. A real photo is a panel too: save it as `panels/final/<id>.png`.
 - **Gate:** every panel, on a sheet. A recurring room or prop is described once and pasted verbatim (see image-generation, multi-character scenes).
+- **Check that the still is physically possible before you animate it.** The clip model keeps what the still shows, so a still that is wrong stays wrong: a notebook seen from the back with its pages visible, a phone already at the ear in a shot where it should ring first. Redraw the still; don't try to fix it in the motion prompt.
+- **Text that must sit on an object** (a name written on a page, a sign) comes out garbled from every image model in Hebrew and often in English. Composite it onto the finished still yourself, in the object's perspective, and tell the clip model that the writing never changes.
 - **Cost:** about $0.25-0.30 per panel with retakes.
 
 ## 5. Voices
@@ -51,6 +54,10 @@ python3 <elevenlabs-tts>/scripts/check_tags_spoken.py audio/lines_raw/_scripts.j
 python3 <elevenlabs-tts>/scripts/check_tags_spoken.py audio/lines_raw/parts/_scripts.json audio/lines_raw/parts --prefix "" --language-code he
 ```
 A take that fails is not processed, and the command ends with the failed ids and a non-zero exit: rerun just those (`lines 02-2`). The other lines are already done.
+
+A line marked `voice_fx` (`"thought"` for an inner voice, `"phone"` for a voice on a call) gets the effect last; the clean take stays in `<lines>/_dry/`. A long speech that should read as several subtitles: generate it as one line, then cut it with `python3 <this-skill-dir>/scripts/split_line.py PROJECT <source id> <part ids...>` (see the config reference). Generate the whole speech as one take even when you will show it in parts: separate takes change the voice's energy between subtitles.
+
+Read the leak check's transcripts, not only its verdict. Two things it passes that sound wrong: a stretched sound written as repeated letters ("Ahhh", "אחחח") often comes out as the word said twice, and a word the voice repeats on its own ("the door, the door") counts as close enough. Rewrite and regenerate those lines.
 - **Gate:** the full set by ear, with timestamps. For names and loanwords, use A/B files (elevenlabs-tts `ab_concat.py`), and put the winning spelling in `pronounce`.
 - **Cost:** ElevenLabs bills characters (tags included); `lines` prints the count.
 
@@ -84,7 +91,9 @@ episode.py PROJECT animate S05 --takes 4 # 2 more takes next to them (t3, t4); -
 episode.py PROJECT animate pick S05 2    # install take 2 as video/omni/S05.mp4 (the old one moves to _old/)
 ```
 Existing clips and takes are never regenerated without `--force`, so a rerun after a failure fills only the gaps.
-Sheet every take (generating-video-clips `take_sheet.py`). Fix bad starts with `clip_off`, short clips with `clip_speed`, and bad middles by splitting the shot. Regenerate only what can't be fitted.
+Sheet every take (generating-video-clips `take_sheet.py`). For a whole batch at once, `python3 <this-skill-dir>/scripts/review_clips.py PROJECT [--name batch] [ids]` puts every clip on rows of six frames and lists the clips with a hard cut. Fix bad starts with `clip_off`, short clips with `clip_speed`, and bad middles by splitting the shot. Regenerate only what can't be fitted.
+
+Sampled frames miss fast glitches: an object that jumps for half a second, a hand that flips. When the human names one, extract the frames of that second at 0.2 s steps and read them before choosing the fix.
 - **Gate:** motion, from sheets.
 - **Cost:** about $0.07 per second of clip at 720p (Gemini Omni 1.2 Flash), per take: a 6 s shot is about $0.42 per take, so `--takes 2` on every shot doubles the bill. Start with one take and retake only what fails. `animate` prints an estimate before it starts, names the shots without a `dur`, and prints the cost of what it made. A Tier 1 Gemini key allows 40 clip requests a day, so a full episode with retakes may take more than a day or a higher tier.
 
@@ -94,12 +103,16 @@ First list the shots in `episode.json` (`"lipsync": {"shots": ["S05"]}`): `plan`
 ```bash
 episode.py PROJECT lipsync plan          # the parts: one speaker each
 episode.py PROJECT lipsync prep          # cut the parts, write each part's middle frame
-# read video/lipsync/parts/<shot>_<k>_mid.png, pick a pixel on the speaker's face, confirm it with
+python3 <this-skill-dir>/scripts/lipsync_points.py PROJECT   # Gemini boxes each speaker's face; writes lipsync.faces
+# read review/lipsync_points_N.jpg; for any wrong or missing point, read video/lipsync/parts/<shot>_<k>_mid.png,
+# pick a pixel on the speaker's face, confirm it with
 #   python3 <generating-video-clips>/scripts/take_sheet.py point video/lipsync/parts/S05_0.mp4 check.jpg --frame <mid> --xy 410,560
-# then add the point: "lipsync": {"shots": ["S05"], "faces": {"S05|0": [410, 560]}}
+# and set it by hand: "lipsync": {"faces": {"S05|0": [410, 560]}}
 episode.py PROJECT lipsync run           # prints the cost, runs Sync 3 on fal for every part with a point, joins
 ```
-Mark a line `skip` when its speaker is seen from behind, off screen, faceless, or it's a crowd. The joined shots land in `video/lipsync/final/` and the build prefers them.
+Mark a line `skip` when its speaker is seen from behind, off screen, faceless, too small, or it's a crowd. A shout that is only a scream needs no lip-sync either: the open mouth already fits. The joined shots land in `video/lipsync/final/` and the build prefers them.
+
+When a part fails (generating-video-clips `references/lipsync.md` lists the errors), the others still join. Fix the failed parts and run `lipsync run` again: it only syncs what is missing.
 
 **After a review change to a lip-synced shot** (a new take, `clip_off` or `clip_speed`, a line retake), redo it: `lipsync prep S05` then `lipsync run S05`. Each joined shot keeps a record of what it was made from, so until you do, the build uses the raw clip and prints `S05 lip-sync is stale`; `prep` moves the old synced parts to `video/lipsync/out/_old/` and `run` re-syncs and prices them. A changed face point is re-synced by `run` alone.
 - **Gate:** spot-check frames of each synced shot.

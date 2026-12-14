@@ -20,7 +20,7 @@ A voiced, subtitled story video, vertical or landscape: an animated episode with
 - Python 3 with `pip install -r <this-skill-dir>/requirements.txt` (Pillow built with RAQM, numpy; OpenCV optional).
 - ffmpeg 7 or newer.
 - Fonts: styles and subtitles name font keys (`bold`, `hblack`, `black` in the example) that `fonts` maps to installed `.ttf` files. For Hebrew and Latin, Rubik and Heebo (free, Google Fonts) work well; `check` blocks on a missing one.
-- Keys in env vars, set in every shell that runs the engine: `OPENAI_IMAGE_API_KEY`, `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY`.
+- Keys in env vars, set in every shell that runs the engine: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (lip-sync only), and `OPENAI_IMAGE_API_KEY` unless the project makes its images with Nano Banana 3 (`images.provider: "gemini"`).
 
 To see the whole pipeline work with no API calls, run `python3 <this-skill-dir>/engine/episode.py /tmp demo`, then `check` and `build` the demo project it creates.
 
@@ -58,9 +58,10 @@ Rules that held up (details and a worked example: `references/script-writing.md`
 ## episode.json in one screen
 
 `templates/episode.example.json` is a complete small episode; every key is in `references/config-schema.md`. The parts you edit most:
+- `images`: `{"provider": "gemini"}` makes every character and panel with Nano Banana 3 instead of GPT Image (the default). A real photo saved as `panels/final/<id>.png` is a panel as it is.
 - `characters`: display name, color, voice, and the prompt fields from the character bible.
 - `speakers`: voices that are never drawn, such as a narrator (`{"display": null, "voice": "<id>"}` gives subtitles without a name).
-- `lines`: id, speaker, text with audio tags; `trim` and `level` on one-word lines.
+- `lines`: id, speaker, text with audio tags; `trim` and `level` on one-word lines; `voice_fx: "thought"` (inner voice) or `"phone"` (a call).
 - `shots`: image, lines (`"02-3@-0.4"` overlaps the previous line), pads, `mindur`, camera, fx, sfx, overlays, clip offset and speed.
 - `animate`: per shot, its panel, the motion prompt and `dur`, the clip length in whole seconds (3-15). Without `dur`, Omni makes and bills a 10 s clip.
 - `music_cues`: `[cue, from shot, to shot, volume, offset]`. The build warns when a cue is shorter than its window.
@@ -73,7 +74,11 @@ Rules that held up (details and a worked example: `references/script-writing.md`
 - **Segments are cached and tracked.** `build` re-renders exactly the shots whose inputs changed: a new clip or lip-synced version, a promoted panel, an edited line, shot or style. `build --only S05,S06` forces those shots; `--force` re-renders everything.
 - **A lip-synced shot is redone after any change to its clip, offset, speed or lines:** `lipsync prep S05 && lipsync run S05`. Until then the build warns it is stale and uses the raw clip.
 - **Regenerating an existing asset needs `--force`** (`sound theme --force`, `animate S05 --force`); without it, existing files are kept and only gaps are filled.
-- **Review with sheets.** `sheet` puts 3 frames per shot on a page. When the human names a moment by time, extract and read those frames before answering (`ffmpeg -ss T -i build/<output>.mp4 -frames:v 1 f.jpg`).
+- **Review with sheets.** `sheet` puts 3 frames per shot on a page. When the human names a moment by time, extract and read those frames before answering (`ffmpeg -ss T -i build/<output>.mp4 -frames:v 1 f.jpg`); for a glitch they saw in motion, read that second at 0.2 s steps.
+- **Helpers in `scripts/`** (each prints its usage):
+  - `review_clips.py`: a batch of clips on sheets, with hard cuts listed.
+  - `lipsync_points.py`: the lip-sync face points, found by Gemini and drawn on a sheet for you to check.
+  - `split_line.py`: one long take cut into consecutive subtitled lines at its quiet points.
 - **`check` before every build:** missing assets, keys, sibling skills, and overlay text wider than the frame.
 - **Durations are verified at the end of every build.** Audio shorter than video fails the build instead of cutting the ending.
 - **Before sending:** `references/qa-checklist.md`.

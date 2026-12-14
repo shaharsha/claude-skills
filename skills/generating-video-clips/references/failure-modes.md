@@ -13,6 +13,14 @@ Every row below happened in a real animated episode (Gemini Omni Flash 1.1, 2026
 | A scene cut mid-clip | one column looks like a different shot; confirm with `ffmpeg -i clip.mp4 -vf "select='gt(scene,0.3)',showinfo" -an -f null - 2>&1 \| grep pts_time` | "a single continuous shot, no scene cuts" in the base prompt (1.2 makes multi-shot stories by default); trim before the cut |
 | Faces drift from the character art | later columns look less like the cards, often as the camera moves closer | keep clips ≤ 8 s; describe people by clothes, not names; pin the framing: "the camera keeps the same distance; the face never gets larger than in the first frame" |
 | Text appears or the still's text garbles | letters in frames | "No text, no subtitles" in the base; keep text out of the still and overlay it in the edit |
+| A third hand appears | a figure holding something in each hand also does the gesture the prompt asked for (adjusts glasses, waves), with a new hand | count the hands and keep them busy: "exactly TWO hands: the right keeps holding X, the left keeps holding Y the whole time; neither lets go". Drop the extra gesture from the prompt |
+| Glasses, a hat or a prop doubles in motion | a second pair flies off while the first stays on the face, usually in a fast hit or fall | "exactly ONE pair of glasses, it stays on his face the whole time" |
+| A clasped hand twists or flips | in a handshake or a pull-up, the held hand changes which side faces the camera halfway through | "the two hands lock in one grip and keep exactly that grip; the hand never twists or changes shape"; 3 takes, and read the grip at 0.5 s steps |
+| The action is done twice | the still already shows the end state (a phone at the ear), so the model undoes it and does it again | redraw the still in the start state (the handset in its cradle), and say "he picks it up only once" |
+| Hair, a cape or a long prop shrinks or vanishes when the hands move | long hair is gone after the hand that held it lets go | pin it: "the long hair stays exactly as long and full the whole time"; don't ask the hands to let go of it |
+| Legs or a body lying still jump between positions | a figure meant to lie still shifts its limbs between frames | "lies completely still, arms and legs exactly as in the first frame; only the smoke moves"; drop "twitches" and other small motions |
+| A face loses its beard or changes when the camera turns | the camera swings to a front view mid-clip and draws a new face | "the camera stays at the same angle as the first frame, no turn to a front view; he keeps his beard" |
+| A stamp or pen leaves writing in a foreign script | a mark full of made-up characters appears on paper | "the stamp leaves no mark, no ink and no writing"; put any real text in the edit |
 
 ## Worked example: a stormy lighthouse shot
 

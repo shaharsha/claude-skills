@@ -31,6 +31,7 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 | `collage` | object | - | the group shot (`img: "collage"`) |
 | `tablet` | object | see below | the device frame for `img: "tablet:..."` |
 | `lipsync` | object | `{}` | which shots, which lines to skip, face points |
+| `images` | object | `{"provider": "openai"}` | which image model makes characters and panels (below) |
 | `shots` | list | required | the edit, in order |
 
 `video`: `{"fps": 24, "size": [1080, 1920], "src_size": [1152, 2048], "clip_size": [720, 1280]}`. `src_size` is the working canvas the camera moves over; `clip_size` is the image-to-video model's output size.
@@ -66,6 +67,8 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 - `id` is `<scene>-<n>`. Time references use it (below).
 - `text` keeps the audio tags. Subtitles show it with the tags stripped (a line that is only tags gets no subtitle).
 - `trim: true` cuts the clip to its aligned words after generation; `level: true` levels it to `voice.level_target`. Use both for one-word lines.
+- `voice_fx`: an effect applied last, on the finished line: `"thought"` (a soft double echo for an inner voice) or `"phone"` (telephone band, for a voice heard on a call). The clean take stays in `<lines>/_dry/`, so changing or removing the effect needs no new take. Leave lip-sync off for a thought: no mouth moves.
+- A long speech reads best as several short subtitles. Generate it as one line, add its parts as separate lines whose texts joined are the take's words, and run `scripts/split_line.py PROJECT <source id> <part ids...>`: it cuts the take at the quiet points between the parts. Put the part ids in the shot.
 
 `groups`: `{"19-7": ["maya", "ido", "noa"]}` makes line 19-7 a crowd: one take per listed voice, mixed 0-160 ms apart.
 
@@ -132,7 +135,11 @@ Every font key a used style or the subtitles name must be in `fonts` (`check` bl
 
 `tablet`: `{"w": 980, "h": 1500, "blur": 28, "dim": 0.45, "dim_color": [10, 12, 20], "radius": 60, "inset": 28, "screen_radius": 40, "lift": 40}`.
 
-`lipsync`: `{"shots": ["S05"], "skip": [["S05", "05-3"]], "faces": {"S05|0": [400, 520]}}`. Face points are pixels in the clip's own size, on the part's middle frame.
+`lipsync`: `{"shots": ["S05"], "skip": [["S05", "05-3"]], "faces": {"S05|0": [400, 520]}, "look": {"S05|maya": "the woman on the LEFT"}}`. Face points are pixels in the clip's own size, on the part's middle frame. `scripts/lipsync_points.py` fills `faces` for you; `look` tells it how to describe a speaker (per shot `"<shot>|<speaker>"`, or per speaker), and without it a character's `look` or `outfit` is used.
+
+## images
+
+`images`: `{"provider": "openai"}` (default) sends every character and panel image to GPT Image. `{"provider": "gemini", "model": "nb3", "size": "2K"}` sends them to Nano Banana 3 instead, through image-generation's `gemini-image.sh`, with the same prompts and references; the size becomes the nearest aspect ratio (`panel_size` 1152x2048 is 9:16), `--n 2` becomes two calls, and the JPEG that Nano Banana returns is saved as PNG. A real photo can be a panel too: save it as `panels/final/<id>.png` (it is cover-cropped to the frame).
 
 ## prompts
 

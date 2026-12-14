@@ -254,3 +254,67 @@ def test_a_line_without_a_voice_is_named(tiny):
     with pytest.raises(SystemExit) as e:
         G.line_jobs(tiny)
     assert "02-3" in str(e.value) and "voice" in str(e.value)
+
+
+# ---------------------------------------------------------------- images through Nano Banana 3
+def test_gemini_args_map_size_refs_and_count():
+    a = ["--size", "1024x1536", "--n", "2", "--draft", "--output", "characters/maya-face.png",
+         "--prompt", "P", "--ref", "faces/a.png", "--ref", "faces/b.png"]
+    calls = G.gemini_args(a, {"model": "nb3", "size": "2K"})
+    assert len(calls) == 2  # --n 2 becomes two calls, named the way openai-image.sh names extras
+    first, second = calls
+    assert first[first.index("--model") + 1] == "nb3" and first[first.index("--aspect") + 1] == "2:3"
+    assert first[first.index("--size") + 1] == "2K" and first[first.index("--prompt") + 1] == "P"
+    assert first[first.index("--output") + 1] == "characters/maya-face.png"
+    assert second[second.index("--output") + 1] == "characters/maya-face-2.png"
+    assert [first[i + 1] for i, x in enumerate(first) if x == "--ref"] == ["faces/a.png", "faces/b.png"]
+    assert "--draft" not in first and "--quality" not in first and "--n" not in first
+
+
+def test_gemini_args_aspect_for_panels_and_landscape():
+    v = G.gemini_args(["--size", "1152x2048", "--quality", "high", "--output", "p.png", "--prompt", "P"], {})[0]
+    h = G.gemini_args(["--size", "2048x1152", "--output", "p.png", "--prompt", "P"], {})[0]
+    assert v[v.index("--aspect") + 1] == "9:16" and h[h.index("--aspect") + 1] == "16:9"
+    assert v[v.index("--model") + 1] == "nb3"  # the default model
+
+
+def test_run_images_uses_gemini_when_configured(tiny, tmp_path, monkeypatch):
+    tiny.root = str(tmp_path)
+    tiny.data["images"] = {"provider": "gemini"}
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.delenv("OPENAI_IMAGE_API_KEY", raising=False)
+    seen = []
+
+    def fake_run(cmd, cwd=None, capture_output=True, text=True):
+        seen.append(cmd)
+        out = cmd[cmd.index("--output") + 1]
+        from PIL import Image
+        Image.new("RGB", (8, 8)).save(os.path.join(cwd, out[:-4] + ".jpg"), "JPEG")  # nb3 returns JPEG
+        class R: returncode, stderr = 0, "· cost≈$0.040"
+        return R()
+
+    monkeypatch.setattr(G.subprocess, "run", fake_run)
+    total = G.run_images(tiny, [["--size", "1152x2048", "--output", "panels/final/p01.png", "--prompt", "P"]])
+    assert seen and seen[0][1].endswith("gemini-image.sh") and abs(total - 0.04) < 1e-9
+    assert os.path.exists(tmp_path / "panels/final/p01.png") and not os.path.exists(tmp_path / "panels/final/p01.jpg")
+    from PIL import Image
+    assert Image.open(tmp_path / "panels/final/p01.png").format == "PNG"
+
+
+# ---------------------------------------------------------------- voice effects on a line
+def test_voice_fx_filters_and_unknown_name():
+    assert "aecho" in G.voice_fx_filter("thought") and "lowpass" in G.voice_fx_filter("phone")
+    with pytest.raises(SystemExit):
+        G.voice_fx_filter("robot")
+
+
+def test_voice_fx_is_applied_after_processing_and_keeps_a_dry_copy(tiny, tmp_path, monkeypatch):
+    fake_tts(monkeypatch, tmp_path, "")
+    tiny.data["lines"][0]["voice_fx"] = "thought"     # 01-1
+    tiny.data["lines"][1]["voice_fx"] = "phone"       # 02-1
+    G.run_lines(tiny, only=["01-1", "02-1", "02-2"])
+    for lid in ("01-1", "02-1"):
+        assert os.path.exists(tiny.path("lines", "_dry", f"{lid}.mp3"))
+    assert not os.path.exists(tiny.path("lines", "_dry", "02-2.mp3"))
+    echo = timeline.adur(tiny.path("lines", "01-1.mp3"))
+    assert echo > timeline.adur(tiny.path("lines", "_dry", "01-1.mp3"))  # the echo tail makes it a little longer

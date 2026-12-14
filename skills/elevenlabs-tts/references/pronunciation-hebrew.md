@@ -19,6 +19,15 @@ Each rung fixes something the one before can't, and each has its own failure. **
 
 Hebrew glues `ה ו מ ל ב ש` to the next word. Glued to a name, a prefix can produce an ordinary word that v4 reads instead (seen: מ + a two-syllable name was read as a verb). The fix is the same as rung 1: keep the prefix in Hebrew, hyphenated, and the name in Latin: `מ-Dani`, `ל-Shiran`.
 
+## Cases that came up later (verified by ear, 2026-12)
+
+- **A verb read in the wrong form.** An unvowelled past-tense verb can be read as the command form ("guard!" for "he guarded"). Niqqud on just that verb, in the `pronounce` table, fixed it: `["שמר על", "שָׁמַר על"]`. This is rung 3 working as intended on a Hebrew word.
+- **A name's vowels.** A Hebrew name ending in `ו` came out ending in "u" instead of "o", and a short name got the wrong first vowel. Latin script with the vowels spelled out fixed both: rung 2 works for Hebrew names too.
+- **A stretched word.** To make a voice draw out a word, write the stretch in Latin letters in the TTS text (`Gooooool!`). Hebrew with repeated letters (`גוווול`) was read with a different vowel, and the last consonant was lost.
+- **A groan written with repeated letters** (`אחחח`) came out as the word said twice. Write it once, short, with an ellipsis (`אח...`), and let a tag carry the feeling (`[wincing]`).
+- **Every prefixed form needs its own entry.** `pronounce` replaces text literally, so `["שירן", "Shiran"]` turns `לשירן` into `לShiran`, with no hyphen, which the voice may read as one strange word. Add the prefixed forms first: `["לשירן", "ל-Shiran"]`, then `["שירן", "Shiran"]`. Check every line that contains the word, not only the one you were fixing.
+- **A word that is part of a longer word.** An entry for a short word also hits every longer word that contains it: `["דור", "Dor"]` also changes `כדורגל`. Anchor it with a space or punctuation (`[" דור.", " Dor."]`) and grep the script for the short form before adding it.
+
 ## The A/B procedure
 
 1. Generate each variant as its own clip, same voice and settings.

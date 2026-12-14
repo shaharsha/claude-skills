@@ -58,6 +58,8 @@ join looks for `synced/<id>_<k>.mp4`. A non-skip part without that file keeps it
 | HTTP 401 from fal | the key was shortened; pass it exactly as fal shows it |
 | Upload fails with a 4xx | fal changed its upload path (the older one started failing in 2026-10); compare with `storage/auth/token` and `files/upload` in the current `fal_client` source |
 | `failed: ... no face` | the point is off the face, or the face is too small: crop or zoom the shot first |
+| HTTP 422 `active_speaker_detection` ("could not use the selected speaker face") | Sync 3 found no face at the point on that frame. Common on drawn faces mid-shout, turning, or in motion blur. Retry the part with no `--face` when only one face is visible; with two faces, put the point on a calmer frame near the start (`--face X,Y@3`). If it still fails, skip that line: a short shout reads fine without sync |
+| HTTP 403 `User is locked. Reason: Exhausted balance` | the fal account ran out of credit in the middle of the batch. Every part after that point fails in about a second, and nothing was billed for them. Top up, then rerun: finished parts are skipped |
 
 ## Cost and time
 

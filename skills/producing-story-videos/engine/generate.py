@@ -162,15 +162,69 @@ def _need(var):
         raise SystemExit(f"set {var} first")
 
 
+ASPECTS = {"2:3": 2 / 3, "9:16": 9 / 16, "16:9": 16 / 9, "3:2": 3 / 2, "1:1": 1.0, "3:4": 3 / 4, "4:3": 4 / 3}
+
+
+def gemini_args(args, cfg):
+    """openai-image.sh arguments -> one gemini-image.sh argument list per image. The size becomes the nearest
+    aspect ratio; --draft and --quality have no Nano Banana equivalent and are dropped; --n N becomes N calls,
+    with the extras named <out>-2.png, <out>-3.png ... as openai-image.sh names them."""
+    a, n, out, keep = list(args), 1, None, []
+    i = 0
+    while i < len(a):
+        k = a[i]
+        if k == "--draft":
+            i += 1
+            continue
+        v = a[i + 1]
+        if k == "--size":
+            w, h = map(int, v.split("x"))
+            keep += ["--aspect", min(ASPECTS, key=lambda r: abs(ASPECTS[r] - w / h))]
+        elif k == "--n":
+            n = int(v)
+        elif k == "--output":
+            out = v
+        elif k != "--quality":
+            keep += [k, v]
+        i += 2
+    base = ["--model", cfg.get("model", "nb3"), "--size", cfg.get("size", "2K"), *keep]
+    stem, ext = os.path.splitext(out)
+    return [base + ["--output", out if j == 0 else f"{stem}-{j + 1}{ext}"] for j in range(n)]
+
+
+def _as_png(root, out):
+    """Nano Banana 3 returns opaque images as JPEG and gemini-image.sh saves them as .jpg: the engine reads .png."""
+    p = os.path.join(root, out)
+    jpg = os.path.splitext(p)[0] + ".jpg"
+    if not os.path.exists(p) and os.path.exists(jpg):
+        from PIL import Image
+        Image.open(jpg).convert("RGB").save(p, "PNG")
+        os.remove(jpg)
+
+
 def run_images(ep, arglists, workers=5):
-    _need("OPENAI_IMAGE_API_KEY")
-    script, total = tool("image-generation", "scripts", "openai-image.sh"), 0.0
+    """Every image call of the project. images.provider "gemini" sends them to Nano Banana 3 (gemini-image.sh)
+    instead of GPT Image (openai-image.sh), with the same prompts and references."""
+    cfg = ep.data.get("images", {})
+    gemini = cfg.get("provider", "openai") == "gemini"
+    if gemini:
+        if not (os.environ.get("GEMINI_IMAGE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
+            raise SystemExit("set GEMINI_API_KEY first")
+        script = tool("image-generation", "scripts", "gemini-image.sh")
+        arglists = [g for a in arglists for g in gemini_args(a, cfg)]
+    else:
+        _need("OPENAI_IMAGE_API_KEY")
+        script = tool("image-generation", "scripts", "openai-image.sh")
+    total = 0.0
 
     def one(args):
-        os.makedirs(os.path.join(ep.root, os.path.dirname(args[args.index("--output") + 1])), exist_ok=True)
+        out = args[args.index("--output") + 1]
+        os.makedirs(os.path.join(ep.root, os.path.dirname(out)), exist_ok=True)
         r = subprocess.run(["bash", script, *args], cwd=ep.root, capture_output=True, text=True)
+        if gemini and not r.returncode:
+            _as_png(ep.root, out)
         cost = sum(map(float, re.findall(r"cost≈\$([0-9.]+)", r.stderr)))
-        return args[args.index("--output") + 1], r.returncode, (r.stderr.strip().splitlines() or [""])[-1], cost
+        return out, r.returncode, (r.stderr.strip().splitlines() or [""])[-1], cost
 
     with ThreadPoolExecutor(workers) as ex:
         for out, rc, last, cost in ex.map(one, arglists):
@@ -201,6 +255,20 @@ def check_line_paths(ep):
     if processed and os.path.abspath(ep.path("lines_raw")) == os.path.abspath(ep.path("lines")):
         raise SystemExit("paths.lines_raw and paths.lines are the same folder, so tempo/trim/level would be skipped or "
                          "applied twice: give them different folders (defaults: audio/lines_raw and audio/lines)")
+
+
+VOICE_FX = {
+    # an inner voice: a short, soft double echo, with a quarter second of tail so it doesn't cut off
+    "thought": "aecho=0.85:0.6:45|90:0.22|0.12,highpass=f=120,apad=pad_dur=0.25",
+    # a voice on the phone: telephone band, squeezed, a little louder to make up for the lost lows
+    "phone": "highpass=f=350,lowpass=f=3200,acompressor=threshold=-20dB:ratio=4,volume=2dB",
+}
+
+
+def voice_fx_filter(name):
+    if name not in VOICE_FX:
+        raise SystemExit(f'unknown voice_fx "{name}": use one of {sorted(VOICE_FX)}')
+    return VOICE_FX[name]
 
 
 def run_lines(ep, only=None, workers=4):
@@ -272,6 +340,12 @@ def run_lines(ep, only=None, workers=4):
             shutil.copy(os.path.join(final, f"{lid}.mp3"), os.path.join(keep, f"{lid}.mp3"))
         subprocess.run([sys.executable, tool("elevenlabs-tts", "scripts", "level_clips.py"), keep, final,
                         "--target", str(V.get("level_target", -18)), "--only", *flagged["level"]])
+    fx = {l["id"]: voice_fx_filter(l["voice_fx"]) for l in ep.data["lines"] if l.get("voice_fx") and l["id"] in ids}
+    if fx:  # last, on the finished line; the clean take stays in <lines>/_dry/ for a later change of effect
+        dry = os.path.join(final, "_dry"); os.makedirs(dry, exist_ok=True)
+        for lid, af in fx.items():
+            shutil.copy(os.path.join(final, f"{lid}.mp3"), os.path.join(dry, f"{lid}.mp3"))
+            _ff("-i", os.path.join(dry, f"{lid}.mp3"), "-af", af, "-ar", "44100", "-b:a", "160k", os.path.join(final, f"{lid}.mp3"))
     if failed:
         bad = sorted(failed)
         print(f"  {len(bad)} line(s) failed: {bad}; their old files were left as they were. "
