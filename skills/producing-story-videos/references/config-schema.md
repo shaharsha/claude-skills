@@ -56,7 +56,7 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 - `panel_name`: the name used inside image prompts (Latin letters work best).
 - `refs`: face-crop stems in `faces/`. Leave empty for a character described only by text.
 - `likeness`, `body`, `pose`, `outfit`, `background`, `face_adjust`: the card prompt fields (see image-generation, characters from photos).
-- `look` (optional): how to point at this character in a frame without a name ("the tall man in the blue jacket"); `scripts/lipsync_points.py` uses it, else `outfit`.
+- `look` (optional): how to point at this character in a frame without a name ("the woman with a green raincoat"); `scripts/lipsync_points.py` uses it, else `outfit`.
 
 `speakers`: `{"ALL": {"display": "everyone", "color": "#FFFFFF"}}`. A line's `who` must be a character or a speaker. A narrator is a speaker with a voice, never drawn: `{"narrator": {"display": null, "voice": "<voice id>"}}`; `display: null` shows its subtitles without a name pill.
 
