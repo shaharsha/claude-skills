@@ -2,7 +2,7 @@
 
 Gemini measurements here that name no model, dated before 2026-11-17 or undated,
 were taken on Gemini 4 Argon, the default until then (then Hydrogen; since 2026-12-02,
-Neon at medium).
+Neon, at medium until 2026-12-19 and at high since).
 This skill's own Codex measurements that name no model, dated before 2026-11-21
 or undated, were taken on an earlier default: GPT-6.1 Sol from 2026-09-29,
 GPT-6 Astra from 2026-09-23, GPT-5.6 Sol before. It is now GPT-6.2 Sol.
@@ -23,11 +23,14 @@ sidecar the verify scripts check. To review with Gemini, use the same prompt
 templates with `bash scripts/pair.sh --engine gemini --mode review --cwd <repo>
 --prompt-file <abs>`: read-only by a tool gate instead of a sandbox, no enforced
 schema (ask for the findings layout in prose; drop the templates' JSON lines), no
-provenance sidecar. Its only command is `pair-fs`, which covers `git diff`, `log`,
+provenance sidecar. On agy (the default backend) its only command is `pair-fs`, which covers `git diff`, `log`,
 `show` and `cat REV PATH` (a file at a revision) with a fixed set of flags, so
-name the base as usual; `HEAD:path` forms are refused there. Leave `--effort`
-unset on Gemini: a review defaults to Neon at medium, which matched Hydrogen at
-high on three real reviews (2026-12-02; numbers in `references/engines.md`). A Gemini review
+name the base as usual; `HEAD:path` forms are refused there. On OpenCode (`--model
+gemini-helium` runs there for now, unless `--backend` or `PAIR_GEMINI_BACKEND`
+picks agy) it can read files but run no git: put the diff
+in a file under `--cwd` and name it in the prompt. A Gemini review
+defaults to Neon at high (Neon at medium matched Hydrogen at high on three real
+reviews, 2026-12-02; numbers in `references/engines.md`). A Gemini review
 at high effort took 2 to 6 minutes in testing (on Argon, 2026-11-02). For a two-engine review, send the
 identical prompt to both and adjudicate the union. `pair.sh` swaps the
 templates' JSON request for a prose one on Gemini, so one prompt file serves

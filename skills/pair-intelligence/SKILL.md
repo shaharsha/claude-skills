@@ -26,8 +26,8 @@ you can answer by reading the code yourself, and mechanical commits (lint, a
 re-stamp, an unused import): read those diffs yourself. A config or docs change,
 or a few lines that change no logic, takes the short path at the top of
 `references/review.md` (the `## Mode: small change` template, medium effort);
-any change to logic gets a full round 1 at high effort on Codex (on Gemini, leave
-`--effort` unset: a review defaults to Neon at medium).
+any change to logic gets a full round 1 at high effort, the default for a
+review on both engines.
 
 ## Pick the mode
 
@@ -50,14 +50,14 @@ GPT-6 Astra from 2026-09-23 and GPT-5.6 Sol before (undated ones too).
 
 | | `codex` (default) | `gemini` |
 |---|---|---|
-| Model | gpt-6.2-sol (`--model gpt-6.1-sol` for security-heavy work it refuses) | gemini-4-neon at medium for reviews and consults, gemini-4-hydrogen for the other modes (`--model gemini-4-carbon` for the hardest plans), through agy (`--backend opencode` as a fallback) |
+| Model | gpt-6.2-sol (`--model gpt-6.3-astra` for the flagship, about 4x the cost per task; `--model gpt-6.1-sol` for security-heavy work 6.2 refuses) | gemini-4-neon at high for reviews and consults, gemini-4-hydrogen for the other modes (`--model gemini-4-carbon` for the hardest plans; `--model gemini-helium`, Hydrogen's successor, which runs through OpenCode until agy's built-in list has it), through agy (`--backend opencode` as a fallback) |
 | Read-only | OS sandbox | a default-deny tool gate: it reads only the project, and `pair-fs` (list, find, grep, git) is the only command |
 | Web search | built in | Google search; with `--web live`, `pair-fetch` reads pages |
 | Images | yes | yes |
 | Enforced JSON | `--schema` | no |
 | Live browser | `--domains`, any mode; stays read-only | `--domains`, any mode |
 | Run code | `--runnable` (review, consult): a disposable copy, network off | no |
-| Cost | ChatGPT plan quota | per token: Vertex AI on your GCP project when an agy ADC copy exists, else the API key (Hydrogen $1.50 / $7.50 per 1M; Neon $3 / $15; Carbon and Argon $4 / $20; only Hydrogen has a free tier) |
+| Cost | ChatGPT plan quota | per token: Vertex AI on your GCP project when an agy ADC copy exists, else the API key (Hydrogen and Helium $1.50 / $7.50 per 1M; Neon $3 / $15; Carbon $4 / $20; Argon is deprecated and runs as Carbon; only Hydrogen and Helium have a free tier) |
 
 Use Codex unless the user names Gemini, Codex is unavailable or rate-limited, or
 you want two lineages. **Both engines:** for a high-stakes review or a contested

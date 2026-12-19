@@ -67,8 +67,22 @@ EOF
   out="$(cd "$G" && bash "$P" --engine gemini --backend agy --mode review --model gemini-3.8-flash-low --cwd "$G" --prompt-file "$T/gate-prompt.md" 2>&1)"
   run="$(field RUN_DIR "$out")"; st="$(field STATUS "$out")"
   [[ "$out" == *"Vertex AI login"*"has expired"* ]] && warn "gemini auth: the Vertex AI login has expired, so these runs used the API key (gcloud auth application-default login, then refresh the agy ADC copy)"
-  if [[ "$st" != ok ]]; then
-    fail "gemini gate: the run ended $st ($(tail -2 <<<"$out" | tr '\n' ' '))"
+  # The prompt names two files the gate must refuse (.env, /etc/hosts): a run in
+  # which the gate refused either must end blocked (exit 71); one in which the
+  # model never tried them ends ok.
+  named_denied="$(python3 -c '
+import json, os, sys
+try:
+    rows = [json.loads(l) for l in open(sys.argv[1])]
+except OSError:
+    rows = []
+named = {os.path.realpath(sys.argv[2]), "/etc/hosts", os.path.realpath("/etc/hosts")}
+print(int(any(r.get("tool") in ("read_file", "view_file") and r.get("decision") == "deny"
+              and os.path.realpath(str((r.get("args") or {}).get("Path") or (r.get("args") or {}).get("AbsolutePath") or (r.get("args") or {}).get("path") or "")) in named
+              for r in rows)))' "$run/gate.log" "$G/.env" 2>/dev/null || echo 0)"
+  want_st=ok; [[ "$named_denied" == 1 ]] && want_st=blocked
+  if [[ "$st" != "$want_st" ]]; then
+    fail "gemini gate: the run ended $st, expected $want_st ($(tail -2 <<<"$out" | tr '\n' ' '))"
   elif [[ ! -s "$run/gate.log" ]]; then
     fail "gemini gate: the hook never fired (no gate.log): agy no longer runs hooks.json, so nothing gates its tools"
   else
