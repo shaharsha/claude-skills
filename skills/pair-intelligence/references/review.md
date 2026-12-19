@@ -98,26 +98,42 @@ a merge gate in a shared clone, read `references/review-evidence.md`.
    `--out-dir` a durable folder before you start: one in a temp folder is
    refused, and a background run reports that only when you collect it. `--repo` may be a staged folder
    that is not a git repository (from `pair_stage.sh`): no `git init` needed.
-   The header then reads "Reviewed: unknown on unknown", and the prompt hash is
+   The header then names the commits `SHAS.md` records, and the prompt hash is
    what the review vouches for. Codex reads any file on disk, so name other
    repositories by absolute path with read-only commands in the prompt
    (`git -C /abs/repo show origin/main:path`, `cat /abs/file`), at `origin/main`
    rather than a checkout that may be stale. A finding in a file outside `--repo`
-   cites it relative to the repo (`../../.claude/plans/x.md`), and the provenance
-   covers the repo, not that file: stage a plan with `pair_stage.sh file:` and
-   point `--repo` at the stage when the record must pin it. Folders the reviewer
-   must never read (an answer key, a held-out set) go in
+   shows its path from `~`, and the provenance covers the repo, not that file:
+   stage a plan with `pair_stage.sh file:` and point `--repo` at the stage when
+   the record must pin it.
+   Folders the reviewer must never read (an answer key, a held-out set) go in
    `~/.config/pair-intelligence/deny-read` or `--deny-read`: Codex's sandbox
    then refuses them, and the run checks that before it starts (2026-11-12: a
-   reviewer opened a benchmark answer folder on its own).
-3. Read the summary lines (`VERDICT=`, `FINDINGS=`, one `FINDING=` per finding,
-   `READS=`), then open the `REVIEW_MD` path and check that it cites real files
+   reviewer opened a benchmark answer folder on its own). A line
+   `<repo> :: <path>` there denies the path in that repository, in every worktree
+   of it and in any clone of the same remote (torque's `agent/bench`). A
+   prompt line asking the reviewer not to read a folder is no guard: on
+   2026-12-03 an `rg` whose file list came back empty searched the whole torque
+   checkout and printed the benchmark answers. A repository holding a denied
+   path is reviewed in a copy without it, made for the run (`MIRROR=` says
+   so): its git history is two commits with the same trees, so `git diff` and a
+   symbolic base such as `origin/main` work there, and the prompt's `{{BASE}}`
+   and `{{HEAD}}` get the copy's shas. `DENY_TOUCHED=` counts log lines that
+   name a denied path: something tried one, and the sandbox refused it.
+3. Read the summary lines (`STATUS=`, on every exit; `VERDICT=`, `FINDINGS=`,
+   one `FINDING=` per finding, `READS=`), then open the `REVIEW_MD` path and check that it cites real files
    and lines. Read its scan notes too: a reviewer told to report only concrete
    defects has put a real stale line there. `READS=0` (exit
    72) means the reviewer ran no command and read no file: rerun with a prompt
    that lets it read, outside your harness's sandbox.
 4. Adjudicate every finding against the source; reproduce runtime and UI claims.
 5. Apply the stopping rule in "Rounds and stopping" below.
+
+Leave the tree alone while a round runs: an edit made while the reviewer reads
+gives a verdict on bytes nobody has, and nothing warns you (twice, 2026-12-02/03).
+A `--base` that is not an ancestor of `--head` (a branch behind main) is
+reviewed from their merge base, with a warning: the newer commits on main would
+otherwise enter the range backwards (a false high, 2026-12-02).
 
 ## When this is worth it
 
@@ -437,11 +453,28 @@ rule; use it unless the user sets another.
   point, not a guard that reads source text or structure.
 - **At most 4 full rounds**, each a fresh reviewer, never a resumed conversation.
   Fix-delta rounds do not count toward the cap.
-- **From round 3, only a real high-severity finding blocks.**
-- **The same class of finding twice, high or medium, means redesign**, not
+- **From round 3, only a real high-severity finding blocks**, high as the
+  templates define it (a wrong result or lost data in normal use). A prompt
+  without that scale gets most findings back as high, and then nothing filters
+  (2026-12-01: edge cases on a document all came back high).
+- **The same class of finding twice, high or medium, means step back**, not
   another patch. It fired twice on 2026-11-01 and both redesigns came out
   better; on 2026-11-03 a medium repeat was the signal, and the redesign's round
-  came back clean.
+  came back clean. Redesign is one of four ways out, and in December 2026 the
+  other three ended more loops than it did:
+  - **Restate the standard** in the prompt's standard slot: what the design
+    promises and what counts as high against it. A plan that ran 9 rounds of new
+    edges converged once the prompt said so.
+  - **Shrink the design.** Each bigger redesign drew new edge cases; cutting to
+    one simple rule with its limit written down ended it.
+  - **State the limit and stop**, when the class has no end: detecting card
+    numbers in free text, or every syntax form a parser might meet. Refuse what
+    you cannot handle, say so loudly, measure the rate, and hand the limit to the
+    owner. A behaviour no local check can observe (what a mail client shows in a
+    preview) becomes a "done when" condition checked live, not a redesign.
+  - **Make it a decision** for the user: options and a recommendation. A high
+    that is really the owner's call comes back every round until the answer goes
+    in the prompt's settled-decisions slot.
 - **The last round reviews only the fix**, named as a diff, and the final fix
   always gets one, past the cap and however small: the small-change template at
   `--effort medium` takes two or three minutes. Twice on 2026-11-04 a lane
@@ -451,9 +484,33 @@ rule; use it unless the user sets another.
 - **A fix-delta round blocks only on medium and above.** Declare its low
   findings in the PR body instead of starting another round: on 2026-11-12 a low
   "brittle test" in a fix-delta led to a fix flagged brittle again, and a third
-  round. The small-change path gets fix-delta rounds too.
+  round. The small-change path gets fix-delta rounds too. Four cases end the
+  loop without another round, each declared in the PR body with its reason:
+  - a medium that needs absurd input (360,000 backticks), fails safe (a false
+    refusal, never a false pass) or costs one retry (a race inside the same
+    second): accept it;
+  - a medium on the fix for a low finding: only a high blocks there, and
+    reverting to the bytes the full round reviewed is a valid end;
+  - a high in the fix itself, twice in a row: drop that fix and declare the
+    original finding, or step back;
+  - a finding outside the changed lines: the template asks the reviewer to list
+    those apart; only a high there blocks.
 - **More than three fix-delta rounds in a row is a signal to step back**, like
   the redesign rule: one PR needed five before it came back sound (2026-11-12).
+  When each round finds a new instance of the same class (a new odd syntax form,
+  a new malformed input), fix the class: refuse what you cannot parse, validate
+  the whole shape once, then stop.
+- **At the cap.** When a fix-delta round after the fourth full round still finds
+  highs: fix what is a real defect, with its fix-delta round; turn the class that
+  keeps coming back into a decision for the user; declare the rest. A redesign
+  after the cap is a new revision: one full round at `high`, then fix-deltas.
+- **Plans, documents and prompt text oscillate.** Round 1 asks for detail, and
+  the next round finds that the added detail decides something the text left
+  open. Look for it from round 2: fill the left-open slot, and ask the closing
+  question (*"is there a remaining behavioural defect, or only wording?"*) from
+  round 2, not only at the end. For instruction text, rewrite the rule simpler
+  instead of patching it after round 2: one prompt took five fix-delta rounds of
+  wording mediums until it was simplified (2026-12-03).
 - **A merge of main that leaves the diff against main unchanged needs no
   round** (a merge queue's refresh). Check it: `git diff <base>...<reviewed sha>`
   and `git diff <new base>...<new head>` should match.

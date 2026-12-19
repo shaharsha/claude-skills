@@ -27,12 +27,32 @@ set -euo pipefail
 {
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Every exit prints a STATUS= line on stdout, an early refusal included, so a
+# caller reading stdout learns why without opening a log (2026-12-02).
+FAIL_STATUS=""
+STATUS_DONE=0
+CLEANUP_READY=0
+on_exit() {
+  local rc=$? s
+  set +e   # a failing cleanup step must not cost the STATUS line
+  [[ $CLEANUP_READY -eq 1 ]] && cleanup
+  [[ $STATUS_DONE -eq 1 ]] && return 0
+  case $rc in
+    0) s=ok ;; 64) s=refused ;; 66) s=missing_input ;; 69) s=missing_cli ;; 70) s=empty ;;
+    71) s=failed ;; 72) s=unread ;; 73) s=not_writable ;; *) s="exit_$rc" ;;
+  esac
+  echo "STATUS=${FAIL_STATUS:-$s}"
+  return 0
+}
+trap on_exit EXIT
+
 ENGINE=""
 BACKEND=""
 MODE=""
 PROMPT_FILE=""
 CWD=""
 IMAGES=()
+READ_PATHS=()
 NAME=""
 RESUME=""
 LABEL=""
@@ -95,6 +115,9 @@ usage: pair.sh --prompt-file <abs path> [options]
                           deny-read and PAIR_DENY_READ. Codex: enforced by its
                           sandbox and checked first. Gemini: a --cwd holding one
                           is refused.
+  --read <file|dir>       Gemini/agy: one more file or folder it may read outside
+                          --cwd (repeatable; absolute), such as a plan kept in
+                          ~/.claude/plans. Codex reads any path already.
   --runnable              Codex review/consult only: run in a disposable copy of
                           the repo where it may run tests and write files, with
                           its network off. Not resumable.
@@ -110,6 +133,7 @@ Exit: 0 answered, 64 usage, 66 missing input, 69 missing CLI or credentials, 70 
       71 the turn failed or ended without a final step, 75 Gemini quota ran
       out (retry later), 72 the model read no file (review/consult), 124 timed out.
 USAGE
+  [[ "${1:-64}" == 0 ]] || FAIL_STATUS=usage
   exit "${1:-64}"
 }
 
@@ -120,7 +144,7 @@ while [[ $# -gt 0 ]]; do
   # A flag that takes a value must get one: given none, it took the next flag as
   # its value, and `--web --name x` then failed on "unknown argument: x".
   case "$1" in
-    --engine|--backend|--mode|--prompt-file|--cwd|--image|--name|--resume|--label|--model|--effort|--web|--schema|--timeout|--web-budget|--domains|--out-dir|--deny-read)
+    --engine|--backend|--mode|--prompt-file|--cwd|--image|--name|--resume|--label|--model|--effort|--web|--schema|--timeout|--web-budget|--domains|--out-dir|--deny-read|--read)
       if [[ -z "${2:-}" || "$2" == --* ]]; then
         [[ "$1" == --web ]] && echo "--web needs a value: off, cached or live" >&2 || echo "$1 needs a value" >&2
         exit 64
@@ -158,8 +182,9 @@ for n in sorted(os.listdir(d)):
     --domains)     DOMAINS="${2:-}"; shift 2 ;;
     --out-dir)     COPY_DIR="${2:-}"; shift 2 ;;
     --deny-read)   DENY_ARGS+=("${2:-}"); shift 2 ;;
+    --read)        READ_PATHS+=("${2:-}"); shift 2 ;;
     --runnable)    RUNNABLE=1; shift ;;
-    --selftest)    exec bash "$SKILL_DIR/scripts/pair_selftest.sh" ;;
+    --selftest)    bash "$SKILL_DIR/scripts/pair_selftest.sh"; exit $? ;;
     --list)        LIST_ONLY=1; shift ;;
     -h|--help)     usage 0 ;;
     *) echo "unknown argument: $1" >&2; usage ;;
@@ -190,17 +215,21 @@ fi
 # Before any defaults: a resumed conversation keeps its engine, backend, mode and
 # directory.
 RESUME_ID=""
+RESUME_MIRROR=""
 if [[ -n "$RESUME" ]]; then
-  read -r RESUME_ID RESUME_ENGINE RESUME_BACKEND RESUME_MODE RESUME_CWD < <(python3 - "$SESSIONS" "$RESUME" <<'PY'
+  IFS=$'\t' read -r RESUME_ID RESUME_ENGINE RESUME_BACKEND RESUME_MODE RESUME_MIRROR RESUME_CWD < <(python3 - "$SESSIONS" "$RESUME" <<'PY'
 import json, sys, pathlib
 p, key = pathlib.Path(sys.argv[1]), sys.argv[2]
 d = json.loads(p.read_text() or "{}") if p.exists() else {}
 v = d.get(key)
 # Gemini sessions recorded before agy existed ran on OpenCode.
 backend = v.get("backend") or ("opencode" if v["engine"] == "gemini" else "-") if v else "-"
-print(f"{v['session_id']} {v['engine']} {backend} {v.get('mode', 'consult')} {v['cwd']}" if v else "- - - - -")
+# Tab-separated: a working directory may hold spaces.
+print("\t".join([v["session_id"], v["engine"], backend, v.get("mode", "consult"), v.get("mirror") or "-", v["cwd"]])
+      if v else "\t".join(["-"] * 6))
 PY
   ) || true
+  [[ "${RESUME_MIRROR:--}" == - ]] && RESUME_MIRROR=""
   if [[ -z "$RESUME_ID" || "$RESUME_ID" == "-" ]]; then
     echo "unknown session label: $RESUME (see --list)" >&2; exit 66
   fi
@@ -241,6 +270,13 @@ fi
 for img in ${IMAGES[@]+"${IMAGES[@]}"}; do
   [[ "$img" = /* && -f "$img" ]] || { echo "--image must be an existing absolute path: $img" >&2; exit 66; }
 done
+for rd in ${READ_PATHS[@]+"${READ_PATHS[@]}"}; do
+  [[ "$rd" = /* && -e "$rd" ]] || { echo "--read must be an existing absolute path: $rd" >&2; exit 66; }
+  [[ "$rd" != / && "$rd" != "$HOME" && "$rd" != "$HOME/" ]] || { echo "--read $rd is too wide; name the file or folder" >&2; exit 64; }
+done
+if [[ ${#READ_PATHS[@]} -gt 0 && "${BACKEND:-}" == opencode ]]; then
+  echo "--read needs --backend agy: OpenCode reads only inside --cwd (stage the file there with pair_stage.sh file:)" >&2; exit 64
+fi
 if [[ "$MODE" == "browse" && -z "$DOMAINS" ]]; then
   echo "browse needs --domains (the browser refuses every other domain)" >&2; exit 64
 fi
@@ -544,37 +580,90 @@ RUN_CWD="$CWD"
 SHOTS=""
 SCRATCH_PARENT=""
 AGY_WS=""
+MIRROR=0
+MIRROR_DIR=""
+MIRROR_WITHOUT=()
+COPY_FROM="$CWD"
 cleanup() {
   [[ -n "$AGY_WS" ]] && rm -rf "$AGY_WS"
-  [[ -n "$SCRATCH_PARENT" ]] && bash "$SKILL_DIR/scripts/pair_scratch.sh" remove "$CWD" "$SCRATCH_PARENT" >/dev/null 2>&1
-  pb_cleanup
+  [[ -n "$SCRATCH_PARENT" ]] && bash "$SKILL_DIR/scripts/pair_scratch.sh" remove "$COPY_FROM" "$SCRATCH_PARENT" >/dev/null 2>&1
+  # The copy is rebuilt by each run (a resumed one too), so none is kept.
+  [[ -n "$MIRROR_DIR" && -f "$MIRROR_DIR/.git/pair-mirror" ]] && rm -rf "$MIRROR_DIR"
+  declare -F pb_cleanup >/dev/null && pb_cleanup
   return 0
 }
+CLEANUP_READY=1
 # shellcheck source=codex_lockdown.sh
 source "$SKILL_DIR/scripts/codex_lockdown.sh"
-pair_deny_load ${DENY_ARGS[@]+"${DENY_ARGS[@]}"} || exit 64
+PAIR_DENY_RUN_REPO="$CWD" pair_deny_load ${DENY_ARGS[@]+"${DENY_ARGS[@]}"} || { FAIL_STATUS=bad_deny_list; exit 64; }
+# A resumed session runs with every deny entry it began with, or not at all.
+if [[ -n "$RESUME" ]]; then
+  pair_session_deny_check "$SESSIONS" "$RESUME" || { FAIL_STATUS=deny_missing; exit 64; }
+fi
+# The prompt's bytes go to the model: one kept in a denied folder is refused.
+if [[ -n "$PAIR_DENY_TABLE" ]]; then
+  pair_deny_overlap "--prompt-file" "$PROMPT_FILE" || { FAIL_STATUS=denied_prompt; exit 64; }
+fi
+# Either engine reads the history of the repository it runs in (pair-fs git for
+# Gemini), and a repository holding a denied path has its whole git directory
+# denied: the run then reads a copy without those paths, with a history of its
+# own (pair_mirror.sh), at a path kept per session so a resumed one finds it.
+if [[ -n "$PAIR_DENY_TABLE" ]] && pair_deny_repo_denied "$CWD"; then
+  _rels="$(pair_deny_inside "$CWD")" || { FAIL_STATUS=denied_repo; exit 64; }
+  while IFS= read -r _r; do [[ -n "$_r" ]] && MIRROR_WITHOUT+=("$_r"); done <<< "$_rels"
+  MIRROR=1
+fi
+if [[ -n "$RESUME" && $MIRROR -eq 1 && -z "$RESUME_MIRROR" ]]; then
+  echo "session $RESUME began in $CWD itself, which now holds a path no reviewer may read; start a fresh session (it will read a copy without it)" >&2
+  FAIL_STATUS=denied_repo; exit 64
+fi
+[[ -n "$RESUME_MIRROR" ]] && MIRROR=1
+if [[ $MIRROR -eq 1 ]]; then
+  _top="$(git -C "$CWD" rev-parse --show-toplevel)"
+  if [[ -n "$RESUME_MIRROR" ]]; then
+    MIRROR_DIR="$RESUME_MIRROR"
+    # What the session left out when it began stays out, whatever this run denies.
+    _was="$(pair_session_without "$SESSIONS" "$RESUME")" || { FAIL_STATUS=denied_repo; exit 64; }
+    pair_add_unique MIRROR_WITHOUT "$_was"
+  else
+    # This run's own folder, never a label: two sessions given one name must not
+    # share a copy (one would rebuild or remove it under the other).
+    _key="$(printf '%s\n%s' "$_top" "$RUN_DIR" | shasum -a 256 | cut -c1-16)"
+    MIRROR_DIR="$HOME/.cache/pair-intelligence/mirrors/$(basename "$_top")-$_key"
+  fi
+  mkdir -p "$(dirname "$MIRROR_DIR")"
+  _wo=(); for _r in ${MIRROR_WITHOUT[@]+"${MIRROR_WITHOUT[@]}"}; do _wo+=(--without "$_r"); done
+  bash "$SKILL_DIR/scripts/pair_mirror.sh" "$CWD" "$MIRROR_DIR" ${_wo[@]+"${_wo[@]}"} > "$RUN_DIR/mirror.txt" \
+    || { echo "could not copy $_top without the paths no reviewer may read" >&2; FAIL_STATUS=mirror_failed; exit 71; }
+  _sub="$(python3 -c 'import os,sys; print(os.path.relpath(os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])))' "$CWD" "$_top")"
+  RUN_CWD="$MIRROR_DIR"; [[ "$_sub" != . ]] && RUN_CWD="$MIRROR_DIR/$_sub"
+  mkdir -p "$RUN_CWD"
+  COPY_FROM="$RUN_CWD"
+  echo "pair.sh: reading a copy of $_top without ${MIRROR_WITHOUT[*]:-nothing} (paths no reviewer may read)" >&2
+  # Paths into the original point into the copy in what the model gets.
+  pair_mirror_rewrite "$PROMPT_FILE" "$_top" "$MIRROR_DIR" > "$RUN_DIR/prompt.given.md"
+  PROMPT_FILE="$RUN_DIR/prompt.given.md"
+fi
 if [[ -n "$PAIR_DENY_TABLE" ]]; then
   if [[ "$ENGINE" == gemini ]]; then
     # Gemini reads under its roots by its own rules: none may overlap a denied path.
-    pair_deny_overlap "--cwd" "$CWD" || exit 64
+    pair_deny_overlap "--cwd" "$RUN_CWD" || exit 64
     for _img in ${IMAGES[@]+"${IMAGES[@]}"}; do pair_deny_overlap "--image" "$_img" || exit 64; done
+    for _rd in ${READ_PATHS[@]+"${READ_PATHS[@]}"}; do pair_deny_overlap "--read" "$_rd" || exit 64; done
   fi
-  # Either engine reads the history of the repository it runs in (pair-fs git for
-  # Gemini), so a repository whose git directory is denied is refused for both.
-  pair_deny_repo_check "$CWD" || exit 64
-  if [[ $RUNNABLE -eq 1 ]]; then
+  if [[ $RUNNABLE -eq 1 && $MIRROR -eq 0 ]]; then
     pair_deny_overlap "--runnable copies the repository" "$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null || echo "$CWD")" || exit 64
   fi
 fi
 # shellcheck source=pair_browser.sh
 source "$SKILL_DIR/scripts/pair_browser.sh"
-trap cleanup EXIT
+CLEANUP_READY=1
 if [[ $RUNNABLE -eq 1 ]]; then
   # A runnable Codex may write to temp folders: the real repo, this skill (the
   # host runs its scripts later) and the run's files must not be in one.
   bash "$SKILL_DIR/scripts/pair_scratch.sh" check "$(git -C "$CWD" rev-parse --show-toplevel)" "$SKILL_DIR" "$RUN_DIR" || exit 64
   SCRATCH_PARENT="$(mktemp -d "${TMPDIR:-/tmp}/pair-run.XXXXXX")"
-  RUN_CWD="$(bash "$SKILL_DIR/scripts/pair_scratch.sh" create "$CWD" "$SCRATCH_PARENT")" \
+  RUN_CWD="$(bash "$SKILL_DIR/scripts/pair_scratch.sh" create "$COPY_FROM" "$SCRATCH_PARENT")" \
     || { echo "could not make a runnable copy of $CWD" >&2; exit 71; }
 fi
 
@@ -597,8 +686,8 @@ fi
 # refuses every shell command but these wrappers, so pair-fs is how it looks
 # around; the harness block says so, since the model cannot discover it.
 if [[ "$BACKEND" == "agy" ]]; then
-  AGY_ROOTS=("$CWD" ${IMAGES[@]+"${IMAGES[@]}"})
-  [[ -n "$SHOTS" && "$SHOTS" != "$CWD"/* ]] && AGY_ROOTS+=("$SHOTS")
+  AGY_ROOTS=("$RUN_CWD" ${IMAGES[@]+"${IMAGES[@]}"} ${READ_PATHS[@]+"${READ_PATHS[@]}"})
+  [[ -n "$SHOTS" && "$SHOTS" != "$RUN_CWD"/* ]] && AGY_ROOTS+=("$SHOTS")
   AGY_CMDS=()
   [[ -n "$DOMAINS" ]] && AGY_CMDS+=(pair-browser)
   if [[ "$MODE" != "browse" ]]; then
@@ -621,10 +710,36 @@ if [[ "$BACKEND" == "agy" ]]; then
   fi
 fi
 
+# Gemini reads only under its roots; a path the prompt names outside them is
+# refused mid-run, and the answer is then about a file it never saw. Say so now.
+if [[ "$ENGINE" == gemini && "$MODE" != browse ]]; then
+  python3 - "$PROMPT_FILE" "$RUN_CWD" ${IMAGES[@]+"${IMAGES[@]}"} ${READ_PATHS[@]+"${READ_PATHS[@]}"} <<'PY' || true
+import os, re, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+roots = [os.path.realpath(r) for r in sys.argv[2:]]
+def under(p):
+    return any(os.path.commonpath((r, p)) == r for r in roots)
+seen = []
+cands = [m.group(1).rstrip(".,") for m in re.finditer(r"(?<![\w.~/-])(/(?:[\w.@%+=,-]+/)*[\w.@%+=,-]+)", text)]
+# A path in quotes or backticks may hold spaces.
+cands += [m.group(2) for m in re.finditer(r"([`'\"])(/(?:(?!\1)[^\n])+)\1", text)]
+for p in cands:
+    if os.path.isfile(p) and not under(os.path.realpath(p)) and p not in seen:
+        seen.append(p)
+for p in seen:
+    sys.stderr.write("pair.sh: WARNING the prompt names %s, outside --cwd: Gemini cannot read it there. "
+                     "Add --read %s (agy), or copy it under --cwd.\n" % (p, p))
+PY
+fi
+
 # --- the prompt -------------------------------------------------------------------
 dur() { if [[ $1 -ge 120 ]]; then echo "$(( $1 / 60 )) minutes"; else echo "$1 seconds"; fi; }
 {
   [[ -n "$DOMAINS" ]] && pb_harness
+  if [[ $MIRROR -eq 1 ]]; then
+    printf '<harness>\nYou are working in a copy of the repository at %s, made for this run. It leaves out %s: paths no reviewer may read. Do not look for them in the original either; they are refused. The copy has its own git history: its commit %s is %s in the original, with the same tree minus those paths, and the uncommitted changes there are uncommitted here too.\n</harness>\n\n' \
+      "$(git -C "$CWD" rev-parse --show-toplevel)" "${MIRROR_WITHOUT[*]:-nothing}" "$(sed -n 's/^MIRROR_HEAD=//p' "$RUN_DIR/mirror.txt")" "$(git -C "$CWD" rev-parse HEAD)"
+  fi
   if [[ $RUNNABLE -eq 1 ]]; then
     printf '<harness>\nYou are working in a disposable copy of the repository at %s: the same commit with the same uncommitted changes. You may run tests and scripts and write files there; nothing you change reaches the real repository, and the network is off (no package downloads). Dependency folders such as node_modules or .venv are links to the real ones and read-only.\n</harness>\n\n' "$RUN_CWD"
   fi
@@ -634,7 +749,8 @@ dur() { if [[ $1 -ge 120 ]]; then echo "$(( $1 / 60 )) minutes"; else echo "$1 s
       cached) WEBLINE="You can search the web (search_web); reading pages is off." ;;
       live)   WEBLINE="You can search the web (search_web), and read a page as text by running \`pair-fetch <url>\`: check claims against the page itself, not the search snippet." ;;
     esac
-    printf '<harness>\nThe project is the folder %s. Read files with your file-reading tool, using absolute paths under it.\n' "$CWD"
+    printf '<harness>\nThe project is the folder %s. Read files with your file-reading tool, using absolute paths under it.\n' "$RUN_CWD"
+    [[ ${#READ_PATHS[@]} -gt 0 ]] && printf 'You may also read: %s\n' "${READ_PATHS[*]}"
     printf 'To list folders, find files by name, search contents or read git history, run the `pair-fs` command (on your PATH):\n'
     printf '  pair-fs ls [PATH] | pair-fs find GLOB [PATH] | pair-fs grep [-i] [-F] [-l] [--glob G] PATTERN [PATH] | pair-fs git status|diff|log|show|blame [ARGS] | pair-fs git cat REV PATH\n'
     printf 'PATH is absolute or relative to the project folder; `pair-fs git` with no subcommand prints the accepted flags. Put search patterns and any text with spaces or symbols in single quotes: outside quotes the shell accepts only letters, digits and _./:@,+=%%-. Nothing else runs: other shell commands, writing files and reading outside the project or secret files are refused with a reason. %s\n</harness>\n\n' "$WEBLINE"
@@ -915,7 +1031,7 @@ else
   # the other model's context (v1 loads them; v2 reads only AGENTS.md).
   # The prompt goes on stdin, not as an argument, where any local process could
   # read it in `ps`.
-  (cd "$CWD" && PATH="$RUN_DIR/bin:$PATH" OPENCODE_CONFIG_CONTENT="$AGENT_CFG" OPENCODE_DISABLE_CLAUDE_CODE=1 \
+  (cd "$RUN_CWD" && PATH="$RUN_DIR/bin:$PATH" OPENCODE_CONFIG_CONTENT="$AGENT_CFG" OPENCODE_DISABLE_CLAUDE_CODE=1 \
      run_limited "$OPENCODE" "${ARGS[@]}" < "$PROMPT") > "$EVENTS" 2> "$ERRLOG"
   RC=$?
 fi
@@ -927,7 +1043,7 @@ STATUS="failed"; SESSION_ID="-"
 # Written to a file, not read through <(...): bash mis-parses a heredoc this long
 # inside a process substitution.
 python3 - "${BACKEND:-$ENGINE}" "$EVENTS" "$ANSWER" "$RC" "$RUN_DIR/tools.txt" "$ERRLOG" "$RETRY_FROM" \
-  "$MODE" "$RUN_CWD" > "$RUN_DIR/.status" <<'PY'
+  "$MODE" "$RUN_CWD" "$PROMPT_FILE" "${#IMAGES[@]}" "$RUN_DIR/blocked.txt" > "$RUN_DIR/.status" <<'PY'
 import json, os, re, shlex, sys, pathlib
 NET = re.compile(r"stream idle timeout|operation timed out|cannot rewind body|connection reset|connection lost|unexpected EOF|broken pipe|deadline exceeded|\b50[234]\b|UNAVAILABLE", re.I)
 engine, events, answer, rc = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), int(sys.argv[4])
@@ -945,6 +1061,7 @@ for i, line in enumerate(events.read_bytes().decode("utf-8", "replace").split("\
 sid, failed, completed, denied, quota, results = "", False, False, False, False, 0
 reads = -1   # files the model read: shell commands for Codex, file tools for agy; -1 unknown
 step = None   # agy: the (type, state) of the last step before each result
+refused_reads = []   # agy: files the gate refused as outside the roots
 tokens = {}   # agy: usage summed over every result, a retried attempt's included (all of it is billed)
 if engine == "codex":
     reads = 0
@@ -983,6 +1100,16 @@ elif engine == "agy":
                 arg = params.get("CommandLine") or params.get("Path") or params.get("query") \
                     or params.get("Url") or json.dumps(params)[:200]
                 err = (info.get("error") or {}).get("message", "")
+                # A read the gate refused because the file is outside the roots.
+                if s["state"] == "ERROR" and s.get("tool_name") in ("read_file", "view_file") \
+                        and "denied by pre-tool hook" in err and n not in before_retry:
+                    # The same path fields the gate reads; an attempt cut short and
+                    # retried does not count (the retry may have read it).
+                    rp = params.get("Path") or params.get("AbsolutePath") or params.get("path") or ""
+                    if isinstance(rp, str) and rp:
+                        why = ("outside" if "reading is limited to" in err else
+                               "secret" if "secret files" in err else err.split("hook:", 1)[-1].strip()[:200])
+                        refused_reads.append((rp, why))
                 lines.append(f"{s['state']:<5} {s.get('tool_name', '?'):<16} {arg}" + (f"  -> {err[:200]}" if err else ""))
         elif e.get("event") == "result":
             r = e.get("result") or {}
@@ -1071,11 +1198,34 @@ try:
     material = any(n != ".git" and not n.lower().endswith(images) for n in os.listdir(cwd))
 except OSError:
     material = False
+# Images given with --image are what such a run reads; none read is no alarm
+# (2026-12-02: an image-only consult answered well and still got exit 72).
+if int(sys.argv[11] or 0) > 0:
+    material = False
 if status == "ok" and reads == 0 and mode in ("review", "consult") and material:
     status = "unread"
+# A file the prompt names that the gate refused (outside --cwd): the model could
+# not read what it was asked about, so its answer is not the review asked for
+# (2026-12-03: "I am blocked, please copy the file", reported as STATUS=ok).
+try:
+    prompt_text = open(sys.argv[10], encoding="utf-8", errors="replace").read()
+except OSError:
+    prompt_text = ""
+blocked = sorted({(r, why) for r, why in refused_reads if r in prompt_text or os.path.realpath(r) in prompt_text})
+if blocked and status in ("ok", "unread", "denied", "empty", "incomplete"):
+    status = "blocked"
+    json.dump([{"path": r, "why": w} for r, w in blocked], open(sys.argv[12], "w"))
 print(status, sid or "-", reads, ",".join("%s:%d" % (k, tokens.get(k, 0)) for k in ("in", "out", "cached")) if tokens else "-")
 PY
 read -r STATUS SESSION_ID READS TOKENS < "$RUN_DIR/.status" || true
+# A line of the run's log that names a denied path: a command or read that tried
+# one (refused), a search that widened, or text that quotes the path.
+DENY_TOUCHED=0
+if [[ -n "$PAIR_DENY_TABLE" ]]; then
+  if [[ "$ENGINE" == codex ]]; then DENY_TOUCHED="$(pair_deny_touched "$EVENTS" "$PROMPT" "$ANSWER")"
+  elif [[ -f "$RUN_DIR/gate.log" ]]; then DENY_TOUCHED="$(pair_deny_touched "$RUN_DIR/gate.log" "$PROMPT" "$ANSWER")"; fi
+  [[ "$DENY_TOUCHED" -gt 0 ]] && echo "pair.sh: WARNING $DENY_TOUCHED lines of the run's log name a path no reviewer may read; they were refused. See $EVENTS for what tried." >&2
+fi
 # agy cites search results as grounding redirect links, which a reader cannot
 # check as given; the answer gets the pages they point to (pair_links.py).
 if [[ "$BACKEND" == agy && -s "$ANSWER" ]] && grep -q 'vertexaisearch\.cloud\.google\.com/grounding-api-redirect/' "$ANSWER"; then
@@ -1086,9 +1236,10 @@ rm -f "$RUN_DIR/.status"
 if [[ "$STATUS" == "ok" && "$SESSION_ID" != "-" ]]; then
   KEY="${NAME:-$RESUME}"
   if [[ -n "$KEY" ]]; then
-    python3 - "$SESSIONS" "$KEY" "$SESSION_ID" "$ENGINE" "$MODE" "$CWD" "$BACKEND" <<'PY'
+    python3 - "$SESSIONS" "$KEY" "$SESSION_ID" "$ENGINE" "$MODE" "$CWD" "$BACKEND" "$MIRROR_DIR" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' ${PAIR_DENY_INPUTS[@]+"${PAIR_DENY_INPUTS[@]}"})" ${MIRROR_WITHOUT[@]+"${MIRROR_WITHOUT[@]}"} <<'PY'
 import json, pathlib, sys, datetime
-p, key, sid, engine, mode, cwd, backend = pathlib.Path(sys.argv[1]), *sys.argv[2:8]
+p, key, sid, engine, mode, cwd, backend, mirror = pathlib.Path(sys.argv[1]), *sys.argv[2:9]
+deny_read = json.loads(sys.argv[9])
 import fcntl, os, tempfile
 # Parallel runs (two engines at once) each read, add one label and write back; the
 # lock makes that sequence exclusive so neither drops the other's label.
@@ -1097,6 +1248,10 @@ with open(p.parent / ".sessions.lock", "w") as lock:
     d = json.loads(p.read_text() or "{}") if p.exists() else {}
     d[key] = {"session_id": sid, "engine": engine, "mode": mode, "cwd": cwd,
               "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    d[key]["deny_read"] = deny_read
+    if mirror:
+        d[key]["mirror"] = mirror
+        d[key]["mirror_without"] = sys.argv[10:]
     if backend:
         d[key]["backend"] = backend
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".sessions.")
@@ -1110,7 +1265,7 @@ fi
 # meta.json's exit_code is this script's, the one the caller saw; the engine's own
 # is engine_exit_code (agy exits 0 on a turn it reports as failed).
 case "$STATUS" in ok) EXIT=0 ;; timeout) EXIT=124 ;; quota) EXIT=75 ;; auth) EXIT=69 ;;
-  unread) EXIT=72 ;; empty) EXIT=70 ;; *) EXIT=71 ;; esac
+  unread) EXIT=72 ;; empty) EXIT=70 ;; blocked) EXIT=71 ;; *) EXIT=71 ;; esac
 # Gemini's git reads refused for the whole run: it read the working tree, not
 # history, so a review of a ref or a diff may have judged the wrong version
 # (2026-11-11: core.hooksPath turned git off, and all 11 answers came back unsure).
@@ -1137,6 +1292,9 @@ echo "WORK_DIR=$CWD"
 echo "SESSION_ID=$SESSION_ID"
 [[ -n "${NAME:-$RESUME}" ]] && echo "SESSION_NAME=${NAME:-$RESUME}"
 echo "STATUS=$STATUS"
+STATUS_DONE=1
+[[ $MIRROR -eq 1 ]] && echo "MIRROR=a copy without ${MIRROR_WITHOUT[*]:-nothing}"
+[[ "$DENY_TOUCHED" -gt 0 ]] && echo "DENY_TOUCHED=$DENY_TOUCHED"
 [[ "${READS:--1}" != -1 ]] && echo "READS=$READS"
 echo "SECONDS=$SECS"
 [[ -n "${TOKENS:-}" && "$TOKENS" != - ]] && echo "TOKENS=$TOKENS"
@@ -1190,6 +1348,20 @@ case "$STATUS" in
     fi
     exit 70 ;;
   incomplete) echo "the turn ended without a final step; $ANSWER holds only what arrived" >&2; exit 71 ;;
+  blocked)
+    python3 - "$RUN_DIR/blocked.txt" "$RUN_CWD" >&2 <<'PY' || true
+import json, sys
+for b in json.load(open(sys.argv[1])):
+    p, why = b["path"], b["why"]
+    if why == "outside":
+        print("Gemini could not read %r: the prompt names it, but Gemini reads only under --cwd (%s). Rerun with --read <path>, or copy it under --cwd." % (p, sys.argv[2]))
+    elif why == "secret":
+        print("Gemini's gate refused %r: secret files (.env, keys) are never readable. Take it out of the prompt, or give its facts in the prompt itself." % p)
+    else:
+        print("Gemini's gate refused %r: %s" % (p, why))
+PY
+    echo "$ANSWER holds what it said without them." >&2
+    exit 71 ;;
   denied)  echo "agy ended the turn on a permission it could not ask for; see $RUN_DIR/tools.txt and $ERRLOG" >&2; exit 71 ;;
   *)
     if [[ "${RETRY_KIND:-}" == net && $RETRIED -eq 1 ]]; then

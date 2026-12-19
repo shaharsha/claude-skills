@@ -106,6 +106,23 @@ def render(data, meta):
     return "\n".join(out)
 
 
+def short_path(f, repo):
+    """A file outside the repository, as Codex cites it (../../../.claude/plans/x.md),
+    becomes an absolute path with the home folder as ~ (2026-12-03: five sessions
+    found the ../ form hard to read). Paths inside the repository stay relative."""
+    import os
+    if not isinstance(f, str) or not repo:
+        return f
+    p = f
+    if f.startswith("../"):
+        p = os.path.normpath(os.path.join(repo, f))
+    if os.path.isabs(p):
+        home = os.path.expanduser("~")
+        if p == home or p.startswith(home + "/"):
+            p = "~" + p[len(home):]
+    return p
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True)
@@ -132,6 +149,9 @@ def main():
         print(f"warning: output was not schema-conforming; passed through raw", file=sys.stderr)
         return
 
+    for f in data.get("findings") or []:
+        if isinstance(f, dict) and "file" in f:
+            f["file"] = short_path(f["file"], a.repo)
     Path(a.output).write_text(render(data, meta), encoding="utf-8")
 
 
