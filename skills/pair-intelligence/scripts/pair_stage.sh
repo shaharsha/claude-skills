@@ -18,6 +18,11 @@
 #            The same repository can be listed twice, at two refs.
 #   <path>   limit the snapshot to these paths (default: the whole tree)
 #   --exclude GLOB   leave out matching files (repeatable): '*.mp4', '*.pdf'
+#   --allow-missing  stage the paths that exist at the ref and warn about the
+#                    rest (default: name every missing path and stop, exit 66)
+#
+# In zsh, brace the variables of a spec: "${REPO}@${SHA}:${PATHS}". Unbraced,
+# "$SHA:api" reads as a zsh modifier (:a) and mangles the spec.
 #
 # Each repository lands in <dest>/<repo folder name>/, from `git archive`: the
 # tracked files at that commit, with no .git, no uncommitted changes and nothing
@@ -30,9 +35,11 @@ set -euo pipefail
 # One brace group, so bash reads the whole script before running it (a skills
 # pull during a long archive would otherwise shift what it reads next).
 {
-usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 EXCLUDES=()
-while [[ "${1:-}" == --exclude ]]; do
+ALLOW_MISSING=0
+while [[ "${1:-}" == --exclude || "${1:-}" == --allow-missing ]]; do
+  if [[ "$1" == --allow-missing ]]; then ALLOW_MISSING=1; shift; continue; fi
   [[ -n "${2:-}" ]] || usage
   EXCLUDES+=("--exclude=$2"); shift 2
 done
@@ -44,7 +51,29 @@ fi
 mkdir -p "$DEST"
 DEST="$(cd "$DEST" && pwd)"
 STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-ROWS=(); FILES=(); WARNED=0
+# Every repository spec's paths are checked before anything is staged, so one
+# run names every wrong path (2026-12-01: three sessions fixed them one by one).
+MISSING_ALL=()
+for spec in "$@"; do
+  [[ "$spec" == delta:* || "$spec" == file:* ]] && continue
+  repo="${spec%%[@:]*}"; rest="${spec#"$repo"}"; ref=""; paths=""
+  if [[ "$rest" == @* ]]; then ref="${rest#@}"; ref="${ref%%:*}"; fi
+  [[ "$rest" == *:* ]] && paths="${rest#*:}"
+  [[ -n "$paths" && -d "$repo" ]] || continue
+  [[ -n "$ref" ]] || ref="$(git -C "$repo" rev-parse --abbrev-ref origin/HEAD 2>/dev/null)" || ref="HEAD"
+  sha="$(git -C "$repo" rev-parse --verify -q "$ref^{commit}")" || continue
+  IFS=',' read -r -a pre_paths <<< "$paths"
+  for pa in "${pre_paths[@]}"; do
+    git -C "$repo" cat-file -e "${sha}:${pa}" 2>/dev/null || MISSING_ALL+=("$repo@$ref: $pa")
+  done
+done
+if [[ ${#MISSING_ALL[@]} -gt 0 && $ALLOW_MISSING -eq 0 ]]; then
+  echo "these paths do not exist at the ref named:" >&2
+  printf '  %s\n' "${MISSING_ALL[@]}" >&2
+  echo "fix them, or pass --allow-missing to stage the rest" >&2
+  exit 66
+fi
+ROWS=(); FILES=(); WARNED=0; COPIES=()
 for spec in "$@"; do
   if [[ "$spec" == delta:* ]]; then
     # Split at the one comma that leaves an existing file on each side: a path
@@ -68,6 +97,7 @@ if len(hits) == 1:
     [[ $drc -le 1 ]] || { echo "diff failed on $old and $src" >&2; exit 70; }
     [[ $drc -eq 1 ]] || echo "pair_stage: WARNING $old and $src are the same; $target.diff is empty" >&2
     FILES+=("| \`files$src\` | \`$src\` | \`$(shasum -a 256 "$src" | cut -c1-16)\` |")
+    COPIES+=("$target" "$target.diff")
     FILES+=("| \`files$src.diff\` | its changes since \`$old\` (\`$(shasum -a 256 "$old" | cut -c1-16)\`) | \`$(shasum -a 256 "$target.diff" | cut -c1-16)\` |")
     continue
   fi
@@ -88,6 +118,7 @@ if len(hits) == 1:
       cp -p "$src" "$target"
       FILES+=("| \`files$src\` | \`$src\` | \`$(shasum -a 256 "$src" | cut -c1-16)\` |")
     fi
+    COPIES+=("$target")
     continue
   fi
   repo="${spec%%[@:]*}"; rest="${spec#"$repo"}"
@@ -128,6 +159,25 @@ if len(hits) == 1:
   mkdir -p "$DEST/$folder"
   path_args=()
   if [[ -n "$paths" ]]; then IFS=',' read -r -a path_args <<< "$paths"; fi
+  # Every path checked first, so one wrong name does not stop the stage at the
+  # first and hide the rest (2026-12-01: three sessions fixed them one by one).
+  missing=(); present=()
+  for pa in ${path_args[@]+"${path_args[@]}"}; do
+    if git -C "$repo" cat-file -e "${sha}:${pa}" 2>/dev/null; then present+=("$pa"); else missing+=("$pa"); fi
+  done
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    # The ref may have moved since the check above: still strict without the flag.
+    if [[ $ALLOW_MISSING -eq 0 ]]; then
+      echo "$repo at $ref (${sha:0:12}) has no: ${missing[*]}" >&2; exit 66
+    fi
+    if [[ ${#present[@]} -eq 0 ]]; then
+      echo "pair_stage: WARNING $repo at $ref has none of ${missing[*]}; nothing staged from it" >&2
+      rmdir "$DEST/$folder" 2>/dev/null || true
+      continue
+    fi
+    echo "pair_stage: WARNING $repo at $ref has no ${missing[*]}; staging the rest" >&2
+    path_args=("${present[@]}"); paths="$(IFS=,; echo "${present[*]}") (left out: ${missing[*]})"
+  fi
   git -C "$repo" archive --format=tar "$sha" -- ${path_args[@]+"${path_args[@]}"} | tar -x ${EXCLUDES[@]+"${EXCLUDES[@]}"} -C "$DEST/$folder"
   when="$(git -C "$repo" show -s --format=%cI "$sha")"
   ROWS+=("| \`$folder/\` | \`$(cd "$repo" && pwd)\` | \`$ref\`$note | \`$sha\` | $when | ${paths:-all} |")
@@ -145,6 +195,8 @@ done
   fi
 } > "$DEST/SHAS.md"
 echo "STAGED=$DEST"
+# Each loose file's path in the stage, ready to paste into a prompt.
+for c in ${COPIES[@]+"${COPIES[@]}"}; do echo "FILE=$c"; done
 cat "$DEST/SHAS.md"
 [[ $WARNED -eq 0 ]] || echo "pair_stage: a ref above is behind its remote; SHAS.md says which" >&2
 exit

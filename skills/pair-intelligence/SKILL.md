@@ -33,8 +33,8 @@ any change to logic gets a full round 1 at high effort on Codex (on Gemini, leav
 
 | Mode | Use for | Session | Read first |
 |---|---|---|---|
-| `review` | a plan, a diff, or code against its plan, before it lands | fresh reviewer every round | `references/review.md` |
-| `consult` | choosing between options, a diagnosis, checking a claim or your own recommendation, critiquing a non-code document | fresh; one resumed follow-up to dispute a claim | `references/consult.md` |
+| `review` | a plan, a diff, or code against its plan, before it lands; a docs change too (a skill or runbook checked for contradictions) | fresh reviewer every round | `references/review.md` |
+| `consult` | choosing between options, a diagnosis, checking a claim or your own recommendation, critiquing a document that is not part of a change | fresh; one resumed follow-up to dispute a claim | `references/consult.md` |
 | `ideate` | brainstorming, naming, exploring a design space | one named session, at most 3 rounds | `references/ideate.md` |
 | `research` | web search and reading docs, with sources | fresh, empty scratch directory | `references/research.md` |
 | `browse` | opening, clicking and screenshotting real pages | fresh, allow-listed domains only | `references/research.md` |
@@ -89,22 +89,31 @@ Models, flags and traps per engine: `references/engines.md`.
    bash scripts/pair.sh --engine codex --mode consult --prompt-file /abs/prompt.md
    ```
 
-   A Codex review uses `bash scripts/codex_review.sh` instead (see
-   `references/review.md`). Common flags: `--cwd`, `--image` (repeatable),
+   A Codex review uses `bash scripts/codex_review.sh --repo <repo> --prompt-file
+   <abs>` instead, with `--base <sha> --head <sha>` for a diff: it fills the
+   template's range slots and records the range (see `references/review.md`).
+   Common flags: `--cwd`, `--image` (repeatable), `--read` (Gemini: one more file
+   outside `--cwd` it may read, such as a plan in `~/.claude/plans`),
    `--name` / `--resume` (a resumed session keeps its engine, mode and
    directory; browse sessions are not resumable), `--domains` (a live browser,
    in any mode), `--runnable` (Codex may run tests in a disposable copy), `--web`,
    `--web-budget` (Gemini: searches plus page reads), `--effort`, `--timeout`,
    `--out-dir` (a copy of the answer beside your evidence), `--deny-read`
    (a folder no model may read; the standing list is
-   `~/.config/pair-intelligence/deny-read`).
+   `~/.config/pair-intelligence/deny-read`, where `<repo> :: <path>` covers that
+   path in every worktree and clone of the repository). A repository holding a
+   denied path is read from a copy without it (`MIRROR=`), which keeps `git diff`.
    `--help` lists the rest. To show the model other repositories or another
-   ref, stage them first with `bash scripts/pair_stage.sh` (see `consult.md`). After an agy or codex
+   ref, stage them first with `bash scripts/pair_stage.sh` (see `consult.md`); in
+   zsh brace its specs, `"${REPO}@${SHA}:${PATHS}"`, or `:a` mangles them. After an agy or codex
    upgrade, run `bash scripts/pair.sh --selftest` (a few cents of live checks).
 
    The engine still enforces read-only itself outside your sandbox.
-3. **Check it ran.** `pair.sh`: exit 0 with `STATUS=ok`, then open the `ANSWER=`
-   file. `codex_review.sh`: exit 0, then open the `REVIEW_MD=` file. `READS=0`
+3. **Check it ran.** Both scripts print `STATUS=` on every exit, a refusal
+   included. `pair.sh`: exit 0 with `STATUS=ok`, then open the `ANSWER=`
+   file. `codex_review.sh`: exit 0, then open the `REVIEW_MD=` file.
+   `STATUS=blocked` (Gemini): it could not read a file the prompt names, outside
+   `--cwd`; pass `--read <path>`. `READS=0`
    (exit 72, `STATUS=unread`) means the model read no file and answered from your
    prompt alone. READS counts read commands, not files: one `cat a b` is 1. A
    Gemini run also prints `TOKENS=` (what it costs: `references/engines.md`), and
@@ -194,11 +203,14 @@ what to do with the findings (a brief that carries the go to fix and merge).
 Set the stopping rule before the first answer arrives.
 
 - **Review:** a fresh reviewer each round; at most 4 full rounds; from round 3 only a
-  real high-severity finding blocks; the same class of high finding twice means
-  redesign. Every fix to a round's findings gets a fix-delta round of its own,
+  real high-severity finding blocks; the same class of finding twice means step
+  back (restate the standard, shrink the design, state the limit, or make it the
+  user's decision). Every fix to a round's findings gets a fix-delta round of its own,
   however small: those rounds do not count toward the cap, so no byte you merge
   goes unreviewed (if one still did, say so in the PR). A fix-delta round blocks
-  only on medium and above; its lows go in the PR body. More than three fix-delta
+  only on medium and above; its lows go in the PR body, and `references/review.md`
+  lists the mediums that end the loop too (absurd input, fails safe, a fix for a
+  low). More than three fix-delta
   rounds in a row means step back. Full rounds run at `high` effort; only
   fix-delta rounds drop to `medium`. Details: `references/review.md`.
 - **Consult:** one round, plus one resumed follow-up if you dispute a specific claim.

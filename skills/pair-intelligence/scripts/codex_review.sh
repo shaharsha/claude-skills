@@ -20,6 +20,26 @@ set -euo pipefail
 {
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Every exit prints a STATUS= line on stdout, so a caller reading stdout learns
+# why a run stopped without opening the log (2026-12-02: a refusal went to stderr
+# only, and a caller grepping for STATUS and FINDING found nothing).
+FAIL_STATUS=""
+STATUS_DONE=0
+CLEANUP_READY=0
+on_exit() {
+  local rc=$? s
+  set +e   # a failing cleanup step must not cost the STATUS line
+  [[ $CLEANUP_READY -eq 1 ]] && review_cleanup
+  [[ $STATUS_DONE -eq 1 ]] && return 0
+  case $rc in
+    0) s=ok ;; 64) s=refused ;; 66) s=missing_input ;; 69) s=missing_cli ;; 70) s=no_output ;;
+    71) s=failed ;; 72) s=unread ;; 73) s=not_writable ;; *) s="codex_exit_$rc" ;;
+  esac
+  echo "STATUS=${FAIL_STATUS:-$s}"
+  return 0
+}
+trap on_exit EXIT
+
 MODEL="${CODEX_REVIEW_MODEL:-gpt-6.2-sol}"
 EFFORT="${CODEX_REVIEW_EFFORT:-high}"
 REPO=""
@@ -78,9 +98,15 @@ usage: codex_review.sh --repo <dir> --prompt-file <file> [options]
 Prints the paths it wrote, then VERDICT, FINDINGS, one FINDING= line per finding
 (severity, title, file:line), CONFIDENCE, RANGE (with --base), READS (commands the
 reviewer ran; 0 means it read no file) and SECONDS, with REVIEW_MD=<path> last.
+Every exit prints STATUS= (ok, unread, usage, refused, missing_input, ...).
 Exit: 0 reviewed, 64 usage, 66 missing input, 69 missing CLI, 70 no output,
       72 the reviewer read no file (the .md is written, with a warning on top).
+
+A repository that holds a path no reviewer may read (the deny-read list) is
+reviewed in a copy without it, with a git history of its own (pair_mirror.sh):
+MIRROR= names what was left out, and the prompt gets the copy's shas.
 USAGE
+  FAIL_STATUS=usage
   exit 64
 }
 
@@ -134,8 +160,20 @@ SESSIONS="$OUT_DIR/sessions.json"
 
 # shellcheck source=codex_lockdown.sh
 source "$SKILL_DIR/scripts/codex_lockdown.sh"
-pair_deny_load ${DENY_ARGS[@]+"${DENY_ARGS[@]}"} || exit 64
-[[ -n "$PAIR_DENY_TABLE" ]] && { pair_deny_repo_check "$REPO" || exit 64; }
+PAIR_DENY_RUN_REPO="$REPO" pair_deny_load ${DENY_ARGS[@]+"${DENY_ARGS[@]}"} || { FAIL_STATUS=bad_deny_list; exit 64; }
+# A resumed session runs with every deny entry it began with, or not at all.
+if [[ -n "$RESUME" ]]; then
+  pair_session_deny_check "$SESSIONS" "$RESUME" || { FAIL_STATUS=deny_missing; exit 64; }
+fi
+# A repository holding a denied path has its whole git directory denied: the run
+# then reads a copy without those paths, with a history of its own (pair_mirror.sh).
+MIRROR=0
+MIRROR_WITHOUT=()
+if [[ -n "$PAIR_DENY_TABLE" ]] && pair_deny_repo_denied "$REPO"; then
+  _rels="$(pair_deny_inside "$REPO")" || { FAIL_STATUS=denied_repo; exit 64; }
+  while IFS= read -r _r; do [[ -n "$_r" ]] && MIRROR_WITHOUT+=("$_r"); done <<< "$_rels"
+  MIRROR=1
+fi
 
 
 # --- attribution ---------------------------------------------------------------
@@ -178,6 +216,10 @@ fi
 [[ -f "$PROMPT_FILE" ]] || { echo "no such prompt file: $PROMPT_FILE" >&2; exit 66; }
 [[ -n "$(tr -d '[:space:]' < "$PROMPT_FILE")" ]] || { echo "the prompt file is empty: $PROMPT_FILE" >&2; exit 66; }
 PROMPT_GIVEN="$PROMPT_FILE"
+# The prompt's bytes go to the reviewer: one kept in a denied folder is refused.
+if [[ -n "$PAIR_DENY_TABLE" ]]; then
+  pair_deny_overlap "--prompt-file" "$PROMPT_FILE" || { FAIL_STATUS=denied_prompt; exit 64; }
+fi
 
 # --- the range under review -------------------------------------------------------
 # Four sessions (2026-11-11/12) wrote each fix-delta scope by hand, one after a
@@ -189,10 +231,20 @@ if [[ -n "$RANGE_BASE" || -n "$RANGE_HEAD" ]]; then
   [[ -n "$RANGE_BASE" ]] || { echo "--head needs --base too" >&2; exit 64; }
   B="$(git -C "$REPO" rev-parse --verify -q "${RANGE_BASE}^{commit}")" || { echo "$REPO has no commit $RANGE_BASE" >&2; exit 66; }
   H="$(git -C "$REPO" rev-parse --verify -q "${RANGE_HEAD:-HEAD}^{commit}")" || { echo "$REPO has no commit ${RANGE_HEAD:-HEAD}" >&2; exit 66; }
-  git -C "$REPO" merge-base --is-ancestor "$B" "$H" || echo "codex_review: WARNING $RANGE_BASE is not an ancestor of ${RANGE_HEAD:-HEAD}; after a rebase, name the rebased commit (git range-diff shows which)" >&2
+  # A base that is not an ancestor (a branch behind main, say) would put main's
+  # newer commits in the range backwards: 2026-12-02, that gave a false high.
+  # Review from where the two meet, as `git diff base...head` does.
+  if ! git -C "$REPO" merge-base --is-ancestor "$B" "$H"; then
+    MB_SHA="$(git -C "$REPO" merge-base "$B" "$H")" || { echo "$RANGE_BASE and ${RANGE_HEAD:-HEAD} share no history" >&2; exit 66; }
+    echo "codex_review: WARNING $RANGE_BASE is not an ancestor of ${RANGE_HEAD:-HEAD}; reviewing from their merge base ${MB_SHA:0:12} instead (after a rebase, name the rebased commit; git range-diff shows which)" >&2
+    B="$MB_SHA"
+  fi
   RANGE="$B..$H"
+fi
+# Fills the prompt's range slots (with the copy's shas when the run reads a copy).
+fill_range_slots() {  # $1 base, $2 head
   FILLED="$(mktemp "${TMPDIR:-/tmp}/codex-review-prompt.XXXXXX")"
-  python3 - "$PROMPT_FILE" "$FILLED" "$B" "$H" <<'PY'
+  python3 - "$PROMPT_FILE" "$FILLED" "$1" "$2" <<'PY'
 import sys
 src, dst, b, h = sys.argv[1:5]
 t = open(src, encoding="utf-8", errors="replace").read()
@@ -205,10 +257,21 @@ else:
 open(dst, "w", encoding="utf-8").write(t)
 PY
   PROMPT_FILE="$FILLED"
-fi
-# A slot left unfilled reads to the reviewer as an instruction it cannot follow.
-SLOTS="$(grep -oE '\{\{[A-Z_]+\}\}' "$PROMPT_FILE" | sort -u | tr '\n' ' ' || true)"
-[[ -n "$SLOTS" ]] && echo "codex_review: WARNING the prompt still holds template slots: $SLOTS" >&2
+}
+# What the reviewer is told about a copy: where it came from, what it leaves out,
+# and which of its commits stand for which original ones.
+mirror_harness() {
+  printf '<harness>\nYou are working in a copy of the repository at %s, made for this review. It leaves out %s: paths no reviewer may read. Do not look for them in the original either; the sandbox refuses them.\n' "$REPO" "${MIRROR_WITHOUT[*]:-nothing}"
+  if [[ -n "$MB" ]]; then
+    printf 'The copy has its own git history: commit %s here is %s in the original, and %s here is %s, with the same trees minus those paths. So `git diff %s..%s` here is the change under review.' "$MB" "$B" "$MH" "$H" "$MB" "$MH"
+  else
+    printf 'The copy has its own git history: commit %s here is %s in the original, with the same tree minus those paths.' "$MH" "$(git -C "$REPO" rev-parse HEAD)"
+  fi
+  if [[ -z "${H:-}" || "${H:-}" == "$(git -C "$REPO" rev-parse HEAD)" ]]; then
+    printf ' Uncommitted changes in the original are uncommitted here too.'
+  fi
+  printf ' Cite paths relative to the repository root.\n</harness>\n\n'
+}
 command -v codex >/dev/null || { echo "codex CLI not found on PATH" >&2; exit 69; }
 [[ -n "$RESUME" && "$EPHEMERAL" -eq 1 ]] && { echo "--resume and --ephemeral are incompatible" >&2; exit 64; }
 if [[ $RUNNABLE -eq 1 ]]; then
@@ -249,17 +312,23 @@ exclude_in "$OUT_DIR"
 
 # Resolve --resume through the label map; fall through if it's already a UUID.
 RESUME_ID=""
+RESUME_MIRROR=""
 if [[ -n "$RESUME" ]]; then
-  RESUME_ID="$(python3 - "$SESSIONS" "$RESUME" <<'PY'
+  # The session id, then the copy it ran in, if any: a resumed Codex keeps its
+  # first working root, so the copy is rebuilt at the same path.
+  IFS=$'\t' read -r RESUME_ID RESUME_MIRROR < <(python3 - "$SESSIONS" "$RESUME" <<'PY'
 import json, sys, pathlib, re
 p, key = pathlib.Path(sys.argv[1]), sys.argv[2]
 d = json.loads(p.read_text() or "{}") if p.exists() else {}
 if key in d:
-    print(d[key]["session_id"])
+    print("%s\t%s" % (d[key]["session_id"], d[key].get("mirror") or ""))
 elif re.fullmatch(r"[0-9a-fA-F-]{36}", key):
-    print(key)
+    hit = [v for v in d.values() if v.get("session_id") == key]
+    print("%s\t%s" % (key, (hit[0].get("mirror") or "") if hit else ""))
+else:
+    print("")
 PY
-)"
+) || true
   if [[ -z "$RESUME_ID" ]]; then
     echo "unknown session label: $RESUME" >&2
     echo "known labels:" >&2
@@ -336,11 +405,53 @@ review_cleanup() {
     keep_shots
     rm -rf "$PB_DIR"
   fi
-  [[ -n "$SCRATCH_PARENT" ]] && bash "$SKILL_DIR/scripts/pair_scratch.sh" remove "$REPO" "$SCRATCH_PARENT" >/dev/null 2>&1
+  [[ -n "$SCRATCH_PARENT" ]] && bash "$SKILL_DIR/scripts/pair_scratch.sh" remove "$COPY_FROM" "$SCRATCH_PARENT" >/dev/null 2>&1
+  # The copy is rebuilt by each run (a resumed one too), so none is kept.
+  [[ -n "$MIRROR_DIR" && -f "$MIRROR_DIR/.git/pair-mirror" ]] && rm -rf "$MIRROR_DIR"
   rm -f "$BASE.lock"
   return 0
 }
-trap review_cleanup EXIT
+MIRROR_DIR=""
+COPY_FROM="$REPO"
+CLEANUP_READY=1
+
+# --- a copy without the denied paths ---------------------------------------------
+# One folder per session (its key, or this run's base), so a resumed reviewer
+# finds its working root at the same path; rebuilt each run, removed after it.
+MB=""; MH=""; MIRROR_DIRTY=""; MIRROR_SOURCE=""
+if [[ -n "$RESUME_MIRROR" ]]; then
+  MIRROR=1  # the session began in a copy: it can only continue in one
+elif [[ $MIRROR -eq 1 && -n "$RESUME" ]]; then
+  echo "session $RESUME began in $REPO itself, which now holds a path no reviewer may read; start a fresh reviewer (it will read a copy without it)" >&2
+  FAIL_STATUS=denied_repo; exit 64
+fi
+if [[ $MIRROR -eq 1 ]]; then
+  if [[ -n "$RESUME_MIRROR" ]]; then
+    MIRROR_DIR="$RESUME_MIRROR"
+    # What the session left out when it began stays out, whatever this run denies.
+    _was="$(pair_session_without "$SESSIONS" "$RESUME")" || { FAIL_STATUS=denied_repo; exit 64; }
+    pair_add_unique MIRROR_WITHOUT "$_was"
+  else
+    # This run's own base, never a label: two sessions given one name must not
+    # share a copy (one would rebuild or remove it under the other).
+    _key="$(printf '%s\n%s' "$(git -C "$REPO" rev-parse --show-toplevel)" "$BASE" | shasum -a 256 | cut -c1-16)"
+    MIRROR_DIR="$HOME/.cache/pair-intelligence/mirrors/$(basename "$(git -C "$REPO" rev-parse --show-toplevel)")-$_key"
+  fi
+  mkdir -p "$(dirname "$MIRROR_DIR")"
+  _wo=(); for _r in ${MIRROR_WITHOUT[@]+"${MIRROR_WITHOUT[@]}"}; do _wo+=(--without "$_r"); done
+  MOUT="$(bash "$SKILL_DIR/scripts/pair_mirror.sh" "$REPO" "$MIRROR_DIR" ${B:+--base "$B"} ${RANGE_BASE:+--base-name "$RANGE_BASE"} ${H:+--head "$H"} ${_wo[@]+"${_wo[@]}"})" \
+    || { echo "could not copy $REPO without the paths no reviewer may read" >&2; FAIL_STATUS=mirror_failed; exit 71; }
+  MB="$(sed -n 's/^MIRROR_BASE=//p' <<< "$MOUT")"; MH="$(sed -n 's/^MIRROR_HEAD=//p' <<< "$MOUT")"
+  MIRROR_DIRTY="$(sed -n 's/^MIRROR_DIRTY=//p' <<< "$MOUT")"
+  MIRROR_SOURCE="$(sed -n 's/^MIRROR_SOURCE_HEAD=//p' <<< "$MOUT")"
+  RUN_REPO="$MIRROR_DIR"
+  COPY_FROM="$MIRROR_DIR"
+  echo "codex_review: reading a copy of $REPO without ${MIRROR_WITHOUT[*]:-nothing} (paths no reviewer may read)" >&2
+fi
+[[ -n "$RANGE" ]] && fill_range_slots "${MB:-$B}" "${MH:-$H}"
+# A slot left unfilled reads to the reviewer as an instruction it cannot follow.
+SLOTS="$(grep -oE '\{\{[A-Z_]+\}\}' "$PROMPT_FILE" | sort -u | tr '\n' ' ' || true)"
+[[ -n "$SLOTS" ]] && echo "codex_review: WARNING the prompt still holds template slots: $SLOTS" >&2
 
 # The review is written only at the end; the log is the progress meanwhile.
 echo "codex_review: started; follow $BASE.log" >&2
@@ -439,10 +550,17 @@ else
   echo "codex_review: citing $PROMPT_FILE, which this script does not control and may not outlive the round." >&2
 fi
 REVIEW_SHA="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
+START_HEAD="$REVIEW_SHA"
 DIRTY_FILES=""
 START_SECS="$(date +%s)"
 REVIEW_BRANCH="$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-if [[ $IS_GIT -eq 0 ]]; then
+if [[ $IS_GIT -eq 0 && -f "$REPO/SHAS.md" ]]; then
+  # A pair_stage.sh folder: SHAS.md names the commits its copies came from.
+  REVIEW_SHA="$(grep -oE '\b[0-9a-f]{40}\b' "$REPO/SHAS.md" | cut -c1-12 | awk '!s[$0]++' | paste -sd, - || true)"
+  REVIEW_SHA="${REVIEW_SHA:-staged files}"
+  REVIEW_BRANCH="a staged folder"
+  REVIEW_DIRTY="staged copies (SHAS.md maps each to its original) — this verdict covers the files as they were read"
+elif [[ $IS_GIT -eq 0 ]]; then
   REVIEW_DIRTY="not a git repository — this verdict covers the files as they were read"
 elif [[ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]]; then
   REVIEW_DIRTY="DIRTY — uncommitted changes present; this verdict covers the WORKING TREE, not $REVIEW_SHA"
@@ -455,22 +573,48 @@ else
   REVIEW_DIRTY="clean"
 fi
 [[ $RUNNABLE -eq 1 ]] && REVIEW_DIRTY="$REVIEW_DIRTY; read in a disposable copy where Codex could run code"
+if [[ $MIRROR -eq 1 ]]; then
+  # The copy is what was read: the selected head, with the original's
+  # uncommitted changes only when that head is what is checked out.
+  # The commit the copy was made from, as pair_mirror.sh resolved it: the
+  # checkout may have moved since.
+  REVIEW_SHA="${MIRROR_SOURCE:-$REVIEW_SHA}"
+  # Clean or not as the copy is, whatever the checkout is now.
+  # Without the caller's GIT_* settings (a GIT_INDEX_FILE would compare the copy
+  # with another index), and a failed status is not "clean".
+  if _ms="$(env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_OBJECT_DIRECTORY -u GIT_COMMON_DIR \
+             git -C "$MIRROR_DIR" status --porcelain 2>/dev/null)"; then :; else _ms="(status unavailable)"; fi
+  if [[ -z "$_ms" ]]; then
+    REVIEW_DIRTY="clean"; DIRTY_FILES=""
+  else
+    REVIEW_DIRTY="DIRTY — uncommitted changes present; this verdict covers the copy's working tree, not $REVIEW_SHA"
+    DIRTY_FILES="$(printf '%s\n' "$_ms" | python3 -c '
+import sys
+rows = [l.rstrip("\n") for l in sys.stdin if l.strip()]
+print(", ".join("`%s`" % r for r in rows[:10]) + (" and %d more" % (len(rows) - 10) if len(rows) > 10 else ""))')"
+  fi
+  [[ -n "${H:-}" && "$H" != "$START_HEAD" ]] && REVIEW_DIRTY="$REVIEW_DIRTY (the copy holds $REVIEW_SHA, not the checkout)"
+  REVIEW_DIRTY="$REVIEW_DIRTY; read in a copy without ${MIRROR_WITHOUT[*]:-nothing}"
+fi
 
 # --- runnable copy and live browser (both optional) --------------------------
 if [[ $RUNNABLE -eq 1 ]]; then
   # A runnable Codex may write to temp folders: the real repo, this skill (the
   # host runs its scripts later) and the review's artifacts must not be in one.
   bash "$SKILL_DIR/scripts/pair_scratch.sh" check "$(git -C "$REPO" rev-parse --show-toplevel)" "$SKILL_DIR" "$OUT_DIR" || exit 64
-  # The copy would carry a denied folder inside the repository out to an allowed one.
-  [[ -n "$PAIR_DENY_TABLE" ]] && { pair_deny_overlap "--runnable copies the repository" "$(git -C "$REPO" rev-parse --show-toplevel)" || exit 64; }
+  # The copy would carry a denied folder inside the repository out to an allowed
+  # one; a repository that holds one is copied from its copy without it.
+  if [[ -n "$PAIR_DENY_TABLE" && $MIRROR -eq 0 ]]; then
+    pair_deny_overlap "--runnable copies the repository" "$(git -C "$REPO" rev-parse --show-toplevel)" || exit 64
+  fi
   SCRATCH_PARENT="$(mktemp -d "${TMPDIR:-/tmp}/pair-run.XXXXXX")"
-  RUN_REPO="$(bash "$SKILL_DIR/scripts/pair_scratch.sh" create "$REPO" "$SCRATCH_PARENT")" \
+  RUN_REPO="$(bash "$SKILL_DIR/scripts/pair_scratch.sh" create "$COPY_FROM" "$SCRATCH_PARENT")" \
     || { echo "could not make a runnable copy of $REPO" >&2; exit 71; }
 fi
 # shellcheck source=pair_browser.sh
 source "$SKILL_DIR/scripts/pair_browser.sh"
 RUN_PROMPT="$PROMPT_FILE"
-if [[ -n "$DOMAINS" || $RUNNABLE -eq 1 ]]; then
+if [[ -n "$DOMAINS" || $RUNNABLE -eq 1 || $MIRROR -eq 1 ]]; then
   # Not a temp folder: a runnable copy may write there, and the browser host
   # runs what this folder holds.
   mkdir -p "$HOME/.cache/pair-intelligence"
@@ -491,7 +635,12 @@ if [[ -n "$DOMAINS" || $RUNNABLE -eq 1 ]]; then
     if [[ $RUNNABLE -eq 1 ]]; then
       printf '<harness>\nYou are working in a disposable copy of the repository at %s: the same commit with the same uncommitted changes. You may run tests and scripts and write files there; nothing you change reaches the real repository, and the network is off (no package downloads). Dependency folders such as node_modules or .venv are links to the real ones and read-only.\n</harness>\n\n' "$RUN_REPO"
     fi
-    cat "$PROMPT_FILE"
+    if [[ $MIRROR -eq 1 ]]; then
+      mirror_harness
+      pair_mirror_rewrite "$PROMPT_FILE" "$(git -C "$REPO" rev-parse --show-toplevel)" "$MIRROR_DIR"
+    else
+      cat "$PROMPT_FILE"
+    fi
   } > "$RUN_PROMPT"
 fi
 
@@ -583,14 +732,23 @@ SECS=$(( $(date +%s) - START_SECS ))
 READS="$(grep -cx 'exec' "$LOG" 2>/dev/null)" || READS=0
 HEAD_AFTER="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
 WARNINGS=()
+# A line of the log that names a denied path: a command that tried one (the
+# sandbox refused it) or text that quotes one. Either way the caller should know.
+DENY_TOUCHED=0
+if [[ -n "$PAIR_DENY_TABLE" ]]; then
+  DENY_TOUCHED="$(pair_deny_touched "$LOG" "$RUN_PROMPT" "$RAW")"
+  [[ "$DENY_TOUCHED" -gt 0 ]] && WARNINGS+=("**$DENY_TOUCHED lines of the log name a path no reviewer may read.** The sandbox refuses those reads; check $LOG to see what tried (a search that widened, a prompt that names the path).")
+fi
 [[ "$READS" -eq 0 ]] && WARNINGS+=("**The reviewer ran no command, so it read no file.** Its verdict rests on the prompt alone. Usual causes: the prompt said it may not run anything (it reads only through shell commands: say it may read and run read-only commands), or this ran inside another sandbox.")
-if [[ $IS_GIT -eq 1 && "$HEAD_AFTER" != "$REVIEW_SHA" ]]; then
-  WARNINGS+=("**HEAD moved during the review**, from \`$REVIEW_SHA\` to \`$HEAD_AFTER\`: a prompt that names HEAD may have been read at either. Name the sha in the prompt.")
+if [[ $IS_GIT -eq 1 && $MIRROR -eq 0 && "$HEAD_AFTER" != "$START_HEAD" ]]; then
+  WARNINGS+=("**HEAD moved during the review**, from \`$START_HEAD\` to \`$HEAD_AFTER\`: a prompt that names HEAD may have been read at either. Name the sha in the prompt.")
 fi
 SUMMARY=""
 if [[ -n "$SCHEMA" ]]; then
-  SUMMARY="$(python3 - "$RAW" <<'PY'
+  SUMMARY="$(python3 - "$RAW" "$RUN_REPO" "$SKILL_DIR/scripts" <<'PY'
 import json, sys, collections
+sys.path.insert(0, sys.argv[3])
+from render_review import short_path
 try:
     d = json.load(open(sys.argv[1]))
 except (OSError, ValueError):
@@ -602,7 +760,7 @@ print("%s\t%d%s\t%s" % (d.get("overall_verdict", "?"), len(f), " (%s)" % sev if 
 order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 for x in sorted(f, key=lambda x: order.get(x.get("severity"), 9)):
     title = " ".join(str(x.get("title", "?")).split())[:140]
-    print("%s %s (%s:%s)" % (x.get("severity", "?"), title, x.get("file", "?"), x.get("line_start", "?")))
+    print("%s %s (%s:%s)" % (x.get("severity", "?"), title, short_path(x.get("file", "?"), sys.argv[2]), x.get("line_start", "?")))
 PY
 )"
   IFS=$'\t' read -r V_VERDICT V_FINDINGS V_CONF <<< "$(head -1 <<< "$SUMMARY")" || true
@@ -618,13 +776,18 @@ SESSION_ID="$(grep -oE 'session id: [0-9a-f-]{36}' "$LOG" | head -1 | awk '{prin
 if [[ -n "$SESSION_ID" && "$EPHEMERAL" -eq 0 ]]; then
   KEY="${NAME:-$RESUME}"
   [[ -z "$KEY" ]] && KEY="$STAMP-$LABEL"
-  python3 - "$SESSIONS" "$KEY" "$SESSION_ID" "$LABEL" <<'PY'
+  python3 - "$SESSIONS" "$KEY" "$SESSION_ID" "$LABEL" "$MIRROR_DIR" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' ${PAIR_DENY_INPUTS[@]+"${PAIR_DENY_INPUTS[@]}"})" ${MIRROR_WITHOUT[@]+"${MIRROR_WITHOUT[@]}"} <<'PY'
 import json, pathlib, sys, datetime
-p, key, sid, label = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+p, key, sid, label, mirror = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+deny_read = json.loads(sys.argv[6])
 d = json.loads(p.read_text() or "{}") if p.exists() else {}
 d[key] = {"session_id": sid, "label": label,
           "updated_at": datetime.datetime.now(datetime.timezone.utc)
                         .isoformat(timespec="seconds").replace("+00:00", "Z")}
+d[key]["deny_read"] = deny_read
+if mirror:
+    d[key]["mirror"] = mirror
+    d[key]["mirror_without"] = sys.argv[7:]
 p.write_text(json.dumps(d, indent=2) + "\n")
 PY
   SESSION_KEY="$KEY"
@@ -632,7 +795,7 @@ fi
 
 if [[ -n "$SCHEMA" ]]; then
   python3 "$SKILL_DIR/scripts/render_review.py" \
-    --input "$RAW" --output "$MD" --repo "$REPO" \
+    --input "$RAW" --output "$MD" --repo "$RUN_REPO" \
     --model "$MODEL" --effort "$EFFORT" \
     --session "${SESSION_ID:-unknown}" --session-key "${SESSION_KEY:-}"
 else
@@ -722,6 +885,8 @@ printf 'sha=%s\nbranch=%s\ntree=%s\nprompt=%s\nprompt_relative=%s\nprompt_sha256
 printf 'browser_domains=%s\nrunnable=%s\n' "${DOMAINS:-none}" "$([[ $RUNNABLE -eq 1 ]] && echo yes || echo no)" >> "$BASE.provenance"
 printf 'reads=%s\nhead_after=%s\nseconds=%s\n' "$READS" "$HEAD_AFTER" "$SECS" >> "$BASE.provenance"
 [[ -n "$RANGE" ]] && printf 'range=%s\n' "$RANGE" >> "$BASE.provenance"
+[[ $MIRROR -eq 1 ]] && printf 'mirror=yes\nmirror_without=%s\nmirror_range=%s\n' "${MIRROR_WITHOUT[*]:-}" "${MB:+$MB..}$MH" >> "$BASE.provenance"
+[[ "$DENY_TOUCHED" -gt 0 ]] && printf 'deny_touched=%s\n' "$DENY_TOUCHED" >> "$BASE.provenance"
 
 echo "RAW_JSON=$RAW"
 echo "CODEX_LOG=$LOG"
@@ -738,8 +903,12 @@ if [[ -n "$SUMMARY" ]]; then
   echo "CONFIDENCE=$V_CONF"
 fi
 [[ -n "$RANGE" ]] && echo "RANGE=$RANGE"
+[[ $MIRROR -eq 1 ]] && echo "MIRROR=a copy without ${MIRROR_WITHOUT[*]:-nothing}"
+[[ "$DENY_TOUCHED" -gt 0 ]] && echo "DENY_TOUCHED=$DENY_TOUCHED"
 echo "READS=$READS"
 echo "SECONDS=$SECS"
+if [[ "$READS" -eq 0 ]]; then echo "STATUS=unread"; else echo "STATUS=ok"; fi
+STATUS_DONE=1
 echo "REVIEW_MD=$MD"
 [[ "$READS" -eq 0 ]] && exit 72
 exit 0

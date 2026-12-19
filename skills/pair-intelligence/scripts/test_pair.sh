@@ -55,6 +55,10 @@ json.dump({"args": args, "cwd": os.getcwd(),
            "nested": sorted(r for r in ("sub/node_modules", ".tools/venv") if os.path.islink(r)),
            "staged": subprocess.run(["git", "diff", "--cached", "--name-only"], capture_output=True, text=True).stdout.split()
                      if os.path.exists(".git") else [],
+           "head": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+                   if os.path.exists(".git") else "",
+           "refs": subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)"], capture_output=True, text=True).stdout.split("\n")
+                   if os.path.exists(".git") else [],
            "env_ab": {k: v for k, v in os.environ.items() if k.startswith("AGENT_BROWSER_")}},
           open(f"{log}/codex-args-{n}.json", "w"))
 prompt = sys.stdin.read()
@@ -74,6 +78,8 @@ if not os.environ.get("FAKE_CODEX_NOREAD"):
         print(json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "cat a.txt", "exit_code": 0}}))
     else:
         print("exec\n/bin/zsh -lc 'cat a.txt' in .\n succeeded in 1ms:")
+if os.environ.get("FAKE_CODEX_SAY"):
+    print(os.environ["FAKE_CODEX_SAY"])
 if mode == "move-head":
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "during"], capture_output=True)
     mode = "review"
@@ -87,6 +93,10 @@ if mode == "browse-client":
     open(f"{log}/codex-browse.txt", "w").write(f"rc={r.returncode}\n{r.stdout}{r.stderr}")
     subprocess.run(["pair-browser", "screenshot", "page.png"], capture_output=True)
     mode = "ok"
+if mode == "review-outside" and out:
+    f1 = {"title": "Plan step wrong", "severity": "medium", "file": "../outside/plan.md", "line_start": 7}
+    json.dump({"scan_notes": "x", "overall_verdict": "sound with reservations", "overall_explanation": "x",
+               "overall_confidence": 0.9, "findings": [f1]}, open(out, "w"))
 if mode == "review-findings" and out:
     f1 = {"title": "Low thing", "severity": "low", "file": "a.txt", "line_start": 3}
     f2 = {"title": "The  retry\nloses a write", "severity": "high", "file": "pay.py", "line_start": 42}
@@ -1020,25 +1030,127 @@ mkdir -p "$T/keyrepo/held" && echo k > "$T/keyrepo/held/key.txt" && echo r > "$T
 git -C "$T/keyrepo" init -q && git -C "$T/keyrepo" add -A && git -C "$T/keyrepo" -c user.email=t@t -c user.name=t commit -qm k
 KGIT="$(cd "$T/keyrepo/.git" && pwd -P)"
 reset_log
-XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/keyrepo" --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/held" --out-dir "$T/deny-out" >/dev/null 2>&1; r1=$?
+kout="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/keyrepo" --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/held" --out-dir "$T/deny-out" 2>&1)"; r1=$?
+KA="$(last_args codex)"; KCWD="$(jq_py "$KA" "d[\"cwd\"]")"
 out="$(cd "$T/arepo" && FAKE_CODEX=ok XDG_CONFIG_HOME="$T/nocfg" bash "$P" --engine codex --cwd "$T/arepo" --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/held" 2>&1)"; r2=$?
-check "a denied folder git tracks: its repository's .git is denied too, and a review of that repository is refused (64)" '[[ $r1 -eq 64 && $r2 -eq 0 ]] && jq_py "$(last_args codex)" "\" \".join(d[\"args\"])" | grep -qF "\"$KGIT\"=\"deny\""'
+check "a denied folder git tracks: its repository's .git is denied too, so a review of that repository reads a copy without the folder (MIRROR=, removed after), told so in its prompt" '[[ $r1 -eq 0 && $r2 -eq 0 && "$KCWD" == */mirrors/keyrepo-* && ! -e "$KCWD" && "$kout" == *"MIRROR=a copy without held"* && "$kout" == *"STATUS=ok"* ]] && jq_py "$KA" "d[\"files\"]" | grep -q readme && ! jq_py "$KA" "d[\"files\"]" | grep -q held && grep -q "leaves out held" "$LOG/codex-stdin-$(( $(ls "$LOG"/codex-stdin-*.txt | wc -l) - 2 )).txt" && jq_py "$(last_args codex)" "\" \".join(d[\"args\"])" | grep -qF "\"$KGIT\"=\"deny\""'
 mkdir -p "$T/keyrepo/side" && echo s > "$T/keyrepo/side/s.txt" && echo u > "$T/keyrepo/side/untracked-key.txt"
-XDG_CONFIG_HOME="$T/nocfg" FAKE_AGY=ok bash "$P" --engine gemini --backend agy --cwd "$T/keyrepo/side" --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/held" >/dev/null 2>&1; r1=$?
+gs="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_AGY=ok bash "$P" --engine gemini --backend agy --cwd "$T/keyrepo/side" --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/held" 2>&1)"; r1=$?
+GROOTS="$(jq_py "$(sed -n 's/^RUN_DIR=//p' <<< "$gs")/agy-policy.json" "d[\"roots\"][0]")"
 mkdir -p "$T/plainrepo/k" && echo k > "$T/plainrepo/k/never-committed.txt" && git -C "$T/plainrepo" init -q
 PGIT="$(cd "$T/plainrepo/.git" && pwd -P)"
 out="$(cd "$T/arepo" && FAKE_CODEX=ok XDG_CONFIG_HOME="$T/nocfg" bash "$P" --engine codex --cwd "$T/arepo" --prompt-file "$T/prompt.md" --deny-read "$T/plainrepo/k" 2>&1)"; r2=$?
+PA="$(last_args codex)"
 mkdir -p "$T/srcrepo" "$T/keys" && echo a > "$T/srcrepo/a.txt" && git -C "$T/srcrepo" init -q && git -C "$T/srcrepo" add -A && git -C "$T/srcrepo" -c user.email=t@t -c user.name=t commit -qm a
 git -C "$T/srcrepo" worktree add -q "$T/keys/answers" -b answers >/dev/null 2>&1
-XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/srcrepo" --prompt-file "$T/prompt.md" --deny-read "$T/keys" --out-dir "$T/deny-out" >/dev/null 2>&1; r3=$?
-check "a linked worktree inside a denied folder takes its repository's .git with it: a run in that repository is refused (64)" '[[ $r3 -eq 64 ]]'
+sout="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/srcrepo" --prompt-file "$T/prompt.md" --deny-read "$T/keys" --out-dir "$T/deny-out" 2>&1)"; r3=$?
+check "a linked worktree inside a denied folder takes its repository's .git with it: a run in that repository reads a copy" '[[ $r3 -eq 0 && "$sout" == *"MIRROR=a copy without nothing"* && "$(jq_py "$(last_args codex)" "d[\"cwd\"]")" == */mirrors/srcrepo-* ]]'
 mkdir -p "$T/keys2/locked" && chmod 111 "$T/keys2/locked"
 XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/arepo" --prompt-file "$T/prompt.md" --deny-read "$T/keys2" --out-dir "$T/deny-out" >/dev/null 2>&1; r4=$?
 chmod 755 "$T/keys2/locked"
 check "a denied folder with a subfolder that cannot be listed is refused (64): it could hide a worktree" '[[ $r4 -eq 64 ]]'
-check "Gemini in a repository whose git dir is denied is refused (64); a denied path git never saw still takes its repository's .git" '[[ $r1 -eq 64 && $r2 -eq 0 ]] && jq_py "$(last_args codex)" "\" \".join(d[\"args\"])" | grep -qF "\"$PGIT\"=\"deny\""'
-XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/keyrepo" --runnable --prompt-file "$T/prompt.md" --deny-read "$T/keyrepo/readme" --out-dir "$HT/deny-rev-out" >/dev/null 2>&1; r1=$?
-check "--runnable on a repository holding a denied path is refused (64): the copy would carry it out" '[[ $r1 -eq 64 ]]'
+check "Gemini in a repository whose git dir is denied reads a copy (its --cwd subfolder there); a denied path git never saw still takes its repository's .git" '[[ $r1 -eq 0 && $r2 -eq 0 && "$gs" == *"MIRROR=a copy without held"* && "$GROOTS" == */mirrors/keyrepo-*/side ]] && jq_py "$PA" "\" \".join(d[\"args\"])" | grep -qF "\"$PGIT\"=\"deny\""'
+# Outside temp folders: a runnable Codex may write there (refused otherwise).
+mkdir -p "$HT/keyrepo/held" && echo k > "$HT/keyrepo/held/key.txt" && echo r > "$HT/keyrepo/readme"
+git -C "$HT/keyrepo" init -q && git -C "$HT/keyrepo" add -A && git -C "$HT/keyrepo" -c user.email=t@t -c user.name=t commit -qm k
+XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$HT/keyrepo" --runnable --prompt-file "$T/prompt.md" --deny-read "$HT/keyrepo/readme" --out-dir "$HT/deny-rev-out" >/dev/null 2>&1; r1=$?
+check "--runnable on a repository holding a denied path runs in a disposable copy of its copy, without that path" '[[ $r1 -eq 0 ]] && jq_py "$(last_args codex)" "d[\"files\"]" | grep -q held && ! jq_py "$(last_args codex)" "d[\"files\"]" | grep -q readme'
+
+# --- a repository holding a denied path: the copy (pair_mirror.sh), repo :: path entries ---
+mkdir -p "$T/mrepo/agent/bench" "$T/mrepo/src" && echo answer > "$T/mrepo/agent/bench/key.txt" && echo a > "$T/mrepo/src/a.py"
+git -C "$T/mrepo" init -q && git -C "$T/mrepo" add -A && git -C "$T/mrepo" -c user.email=t@t -c user.name=t commit -qm one
+echo a2 > "$T/mrepo/src/a.py" && git -C "$T/mrepo" -c user.email=t@t -c user.name=t commit -qam two
+git -C "$T/mrepo" remote add origin git@example.com:Org/MRepo.git
+echo dirty >> "$T/mrepo/src/a.py" && echo new > "$T/mrepo/src/new.py" && echo leak > "$T/mrepo/agent/bench/k2.txt"
+mo="$(bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/mcopy" --base HEAD~1 --without agent/bench)"; rc=$?
+mo2="$(bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/mcopy" --base HEAD~1 --without agent/bench)"
+KBLOB="$(git -C "$T/mrepo" rev-parse HEAD:agent/bench/key.txt)"
+check "pair_mirror: both trees without the left-out folder, uncommitted changes uncommitted, the same shas on a rebuild, no blob of the folder in its object store" '[[ $rc -eq 0 && "$mo" == "$mo2" && "$mo" == *MIRROR_BASE=* && ! -e "$T/mcopy/agent/bench" && "$(git -C "$T/mcopy" log --format=%s | tr "\n" " ")" == "two one " && "$(git -C "$T/mcopy" status --porcelain | tr "\n" " ")" == " M src/a.py ?? src/new.py " ]] && ! git -C "$T/mcopy" cat-file -e "$KBLOB" 2>/dev/null && ! git -C "$T/mcopy" log -p --all | grep -q answer'
+mkdir -p "$T/notmine" && echo x > "$T/notmine/f"
+bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/notmine" >/dev/null 2>&1; r1=$?
+bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/mcopy2" --without ../x >/dev/null 2>&1; r2=$?
+mkdir -p "$T/emptydir"
+bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/emptydir" >/dev/null 2>&1; r3=$?
+bash "$SCRIPTS/pair_mirror.sh" "$T/mrepo" "$T/mcopy3" --without AGENT/Bench >/dev/null 2>&1; r4=$?
+check "pair_mirror: never touches a folder it did not make, even an empty one (64); a --without outside the repository is refused (64); --without matches any letter case" '[[ $r1 -eq 64 && -e "$T/notmine/f" && $r2 -eq 64 && $r3 -eq 64 && -d "$T/emptydir" && $r4 -eq 0 && ! -e "$T/mcopy3/agent/bench" ]] && ! git -C "$T/mcopy3" cat-file -e "$KBLOB" 2>/dev/null'
+git -C "$T/mrepo" worktree add -q "$T/mrepo-wt" -b wt >/dev/null 2>&1
+mkdir -p "$T/kcfg/pair-intelligence" && printf '# answers in every checkout\n%s :: agent/bench\n' "$T/mrepo" > "$T/kcfg/pair-intelligence/deny-read"
+MR="$(cd "$T/mrepo" && pwd -P)"; MW="$(cd "$T/mrepo-wt" && pwd -P)"
+B1="$(git -C "$T/mrepo-wt" rev-parse HEAD~1)"
+printf 'Review %s/src/a.py; also see %s-other/x.\n' "$T/mrepo-wt" "$T/mrepo-wt" > "$T/abs-prompt.md"
+reset_log
+wo="$(XDG_CONFIG_HOME="$T/kcfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo-wt" --prompt-file "$T/abs-prompt.md" --base HEAD~1 --out-dir "$T/deny-out" 2>&1)"; rc=$?
+MCOPY="$(jq_py "$(last_args codex)" "d[\"cwd\"]")"
+WA="$(last_args codex)"
+check "a 'repo :: path' line denies the path in the repository and every worktree of it; a review in a worktree reads a copy, its prompt naming the copy's shas" '[[ $rc -eq 0 && "$wo" == *"MIRROR=a copy without agent/bench"* && "$wo" == *"RANGE=$B1.."* ]] && jq_py "$WA" "\" \".join(d[\"args\"])" | grep -qF "\"$MR/agent/bench\"=\"deny\"" && jq_py "$WA" "\" \".join(d[\"args\"])" | grep -qF "\"$MW/agent/bench\"=\"deny\"" && grep -q "git diff" "$LOG/codex-stdin-0.txt" && ! grep -q "git diff $B1" "$LOG/codex-stdin-0.txt" && grep -q "is $B1 in the original" "$LOG/codex-stdin-0.txt" && grep -qF "Review $MCOPY/src/a.py" "$LOG/codex-stdin-0.txt" && grep -qF "$T/mrepo-wt-other/x" "$LOG/codex-stdin-0.txt"'
+git clone -q "$T/mrepo" "$T/mclone" 2>/dev/null && git -C "$T/mclone" remote set-url origin https://example.com/org/mrepo
+reset_log
+co="$(XDG_CONFIG_HOME="$T/kcfg" FAKE_CODEX=ok bash "$P" --engine codex --mode consult --cwd "$T/mclone/src" --prompt-file "$T/prompt.md" 2>&1)"; rc=$?
+check "a clone of the same remote is covered too, and a consult in its subfolder works in that subfolder of the copy" '[[ $rc -eq 0 && "$co" == *"MIRROR=a copy without agent/bench"* && "$(jq_py "$(last_args codex)" "d[\"cwd\"]")" == */mirrors/mclone-*/src ]]'
+printf '%s :: ../out\n' "$T/mrepo" > "$T/kcfg/pair-intelligence/deny-read"
+bo="$(XDG_CONFIG_HOME="$T/kcfg" bash "$P" --engine codex --prompt-file "$T/prompt.md" 2>&1)"; r1=$?
+printf '%s :: x\n' "$T/not-a-repo" > "$T/kcfg/pair-intelligence/deny-read"
+XDG_CONFIG_HOME="$T/kcfg" bash "$P" --engine codex --prompt-file "$T/prompt.md" >/dev/null 2>&1; r2=$?
+check "a 'repo :: path' line with a path outside the repository, or naming no repository, stops every run (64, STATUS=bad_deny_list)" '[[ $r1 -eq 64 && $r2 -eq 64 && "$bo" == *"STATUS=bad_deny_list"* ]]'
+printf '%s::agent/bench\n' "$T/mrepo" > "$T/kcfg/pair-intelligence/deny-read"
+tight="$(XDG_CONFIG_HOME="$T/kcfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo-wt" --prompt-file "$T/prompt.md" --out-dir "$T/deny-out" 2>&1)"
+printf '%s :: /abs/bench\n' "$T/mrepo" > "$T/kcfg/pair-intelligence/deny-read"
+XDG_CONFIG_HOME="$T/kcfg" bash "$P" --engine codex --prompt-file "$T/prompt.md" >/dev/null 2>&1; r1=$?
+check "a repository line read whatever its spacing ('repo::path' still denies the folder); an absolute path after :: is refused (64)" '[[ "$tight" == *"MIRROR=a copy without agent/bench"* && $r1 -eq 64 ]]'
+UP="$(python3 -c 'import sys; print(sys.argv[1].upper())' "$T/mrepo/agent/bench")"
+co2="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo" --prompt-file "$T/prompt.md" --deny-read "$UP" --out-dir "$T/deny-out" 2>&1)"; rc=$?
+SAMEDIR=0; [[ -d "$UP" && "$(stat -f %i "$UP" 2>/dev/null)" == "$(stat -f %i "$T/mrepo/agent/bench" 2>/dev/null)" ]] && SAMEDIR=1
+check "a deny path spelled in other letter case, on a volume where that is the same folder, still takes the folder out of the copy" '[[ $SAMEDIR -eq 0 ]] || { [[ $rc -eq 0 && "$co2" == *"MIRROR=a copy without "* ]] && ! jq_py "$(last_args codex)" "d[\"files\"]" | grep -q agent; }'
+printf 'secret prompt\n' > "$T/held/prompt-in-held.md"
+po="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/arepo" --prompt-file "$T/held/prompt-in-held.md" --deny-read "$T/held" --out-dir "$T/deny-out" 2>/dev/null)"; r1=$?
+po2="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=ok bash "$P" --engine codex --cwd "$T/arepo" --prompt-file "$T/held/prompt-in-held.md" --deny-read "$T/held" 2>/dev/null)"; r2=$?
+check "a prompt file inside a denied folder is refused by both scripts (64, STATUS=denied_prompt)" '[[ $r1 -eq 64 && $r2 -eq 64 && "$po" == *"STATUS=denied_prompt"* && "$po2" == *"STATUS=denied_prompt"* ]]'
+# A resumed session keeps out what it left out when it began.
+reset_log
+XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo" --prompt-file "$T/prompt.md" --deny-read "$T/mrepo/agent/bench" --deny-read "$T/held" --name keepout --out-dir "$T/resume-out" >/dev/null 2>&1
+rn="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo" --prompt-file "$T/prompt.md" --resume keepout --out-dir "$T/resume-out" 2>&1)"; r1=$?
+ro="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mrepo" --prompt-file "$T/prompt.md" --resume keepout --deny-read "$T/held" --deny-read "$T/mrepo/agent/bench" --out-dir "$T/resume-out" 2>&1)"; rc=$?
+check "a resumed review without the deny entries it began with is refused (64, STATUS=deny_missing); with them it is rebuilt at the same path, without the folder, its sandbox denying both" '[[ $r1 -eq 64 && "$rn" == *"STATUS=deny_missing"* && "$rn" == *"$T/held"* && $rc -eq 0 && "$ro" == *"MIRROR=a copy without "*"agent/bench"* && "$(jq_py "$LOG/codex-args-0.json" "d[\"cwd\"]")" == "$(jq_py "$LOG/codex-args-1.json" "d[\"cwd\"]")" ]] && ! jq_py "$LOG/codex-args-1.json" "d[\"files\"]" | grep -q agent && jq_py "$LOG/codex-args-1.json" "\" \".join(d[\"args\"])" | grep -qF "/agent/bench\"=\"deny\"" && jq_py "$LOG/codex-args-1.json" "\" \".join(d[\"args\"])" | grep -qF "\"$HELD\"=\"deny\""'
+# An alternate object store is denied with the git directory.
+git clone -q --shared "$T/mrepo" "$T/mshared" 2>/dev/null
+MOBJ="$(cd "$T/mrepo/.git/objects" && pwd -P)"
+XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=ok bash "$P" --engine codex --cwd "$T/arepo" --prompt-file "$T/prompt.md" --deny-read "$T/mshared/agent/bench" >/dev/null 2>&1
+check "a repository that borrows objects (clone --shared) has the store it borrows from denied too" 'jq_py "$(last_args codex)" "\" \".join(d[\"args\"])" | grep -qF "\"$MOBJ\"=\"deny\""'
+lo="$(bash "$P" --list 2>/dev/null)"; ho2="$(bash "$P" --help 2>/dev/null)"; l2="$(bash "$SCRIPTS/codex_review.sh" --repo "$T/arepo" --list 2>/dev/null)"
+check "--list and --help end with STATUS=ok too" '[[ "$lo" == *"STATUS=ok"* && "$ho2" == *"STATUS=ok"* && "$l2" == *"STATUS=ok"* ]]'
+reset_log
+to="$(XDG_CONFIG_HOME="$T/nocfg" FAKE_CODEX=review FAKE_CODEX_SAY="rg: $HELD/out/answers.txt: Operation not permitted" bash "$SCRIPTS/codex_review.sh" --repo "$T/arepo" --prompt-file "$T/prompt.md" --deny-read "$T/held" --out-dir "$T/deny-out" 2>&1)"; rc=$?
+check "a log line naming a denied path is counted (DENY_TOUCHED=, a warning on the review)" '[[ $rc -eq 0 && "$to" == *"DENY_TOUCHED=1"* ]] && grep -q "name a path no reviewer may read" "$(sed -n "s/^REVIEW_MD=//p" <<< "$to")"'
+
+# --- STATUS on every exit, the merge base, image-only consults, Gemini outside --cwd -------
+so="$(bash "$SCRIPTS/codex_review.sh" --repo "$T/arepo" --prompt-file "$T/nope.md" 2>/dev/null)"
+s2="$(bash "$SCRIPTS/codex_review.sh" --bogus 2>/dev/null)"
+s3="$(bash "$P" --engine codex --prompt-file relative.md 2>/dev/null)"
+check "STATUS= on every exit: codex_review missing_input and usage, pair.sh refused" '[[ "$so" == *"STATUS=missing_input"* && "$s2" == *"STATUS=usage"* && "$s3" == *"STATUS=refused"* ]]'
+mkdir -p "$T/mb" && git -C "$T/mb" init -q && echo a > "$T/mb/a" && git -C "$T/mb" add -A && git -C "$T/mb" -c user.email=t@t -c user.name=t commit -qm c1
+git -C "$T/mb" branch -q feat && echo b >> "$T/mb/a" && git -C "$T/mb" -c user.email=t@t -c user.name=t commit -qam c2 && git -C "$T/mb" checkout -q feat
+echo f > "$T/mb/f" && git -C "$T/mb" add -A && git -C "$T/mb" -c user.email=t@t -c user.name=t commit -qm f1
+C1="$(git -C "$T/mb" rev-parse HEAD~1)"; F1="$(git -C "$T/mb" rev-parse HEAD)"; MAINB="$(git -C "$T/mb" rev-parse --verify -q main || git -C "$T/mb" rev-parse master)"
+mbo="$(FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mb" --prompt-file "$T/prompt.md" --base "$MAINB" --head HEAD --out-dir "$T/mb-out" 2>&1)"
+check "a --base that is not an ancestor (a branch behind main): reviewed from the merge base, said so" '[[ "$mbo" == *"RANGE=$C1..$F1"* && "$mbo" == *"merge base"* ]]'
+reset_log
+DEFB="$(git -C "$T/mb" rev-parse --abbrev-ref "$MAINB" 2>/dev/null || echo "$MAINB")"
+DEFB="$(git -C "$T/mb" for-each-ref --format='%(refname:short)' refs/heads | grep -vx feat | head -1)"
+mbm="$(FAKE_CODEX=review bash "$SCRIPTS/codex_review.sh" --repo "$T/mb" --prompt-file "$T/prompt.md" --base "$DEFB" --head HEAD --deny-read "$T/mb/nothing-here" --out-dir "$T/mb-out" 2>&1)"; rc=$?
+MBA="$LOG/codex-args-0.json"
+check "a copy keeps a symbolic base's name (refs/heads/<base> at the copy's base), and naming it after the copy's own first branch does not move HEAD" '[[ $rc -eq 0 && "$mbm" == *"MIRROR="* ]] && jq_py "$MBA" "\"\\n\".join(d[\"refs\"])" | grep -q "^refs/heads/$DEFB " && [[ "$(jq_py "$MBA" "d[\"head\"]")" != "$(jq_py "$MBA" "[r.split()[1] for r in d[\"refs\"] if r.startswith(\"refs/heads/$DEFB \")][0]")" ]]'
+io="$(cd "$T/arepo" && FAKE_CODEX=ok FAKE_CODEX_NOREAD=1 bash "$P" --engine codex --mode consult --cwd "$T/arepo" --image "$T/shot.png" --prompt-file "$T/prompt.md" 2>&1)"; rc=$?
+check "a consult given --image that reads no file is not flagged unread (exit 0)" '[[ $rc -eq 0 && "$io" == *"STATUS=ok"* ]]'
+mkdir -p "$T/outside" && echo "the plan" > "$T/outside/plan.md"
+PLAN="$(cd "$T/outside" && pwd -P)/plan.md"
+printf 'Review the plan at %s against the repository.\n' "$PLAN" > "$T/plan-prompt.md"
+reset_log
+go="$(cd "$T/arepo" && FAKE_AGY=ok FAKE_AGY_TOOLS="[[\"read_file\",{\"Path\":\"$PLAN\"}]]" bash "$P" --engine gemini --backend agy --mode review --cwd "$T/arepo" --prompt-file "$T/plan-prompt.md" 2>&1)"; rc=$?
+check "Gemini refused a file the prompt names (outside --cwd): warned before the run, then STATUS=blocked, exit 71" '[[ $rc -eq 71 && "$go" == *"WARNING the prompt names $PLAN"* && "$go" == *"STATUS=blocked"* ]]'
+gr="$(cd "$T/arepo" && FAKE_AGY=ok FAKE_AGY_TOOLS="[[\"read_file\",{\"Path\":\"$PLAN\"}]]" bash "$P" --engine gemini --backend agy --mode review --cwd "$T/arepo" --read "$PLAN" --prompt-file "$T/plan-prompt.md" 2>&1)"; rc=$?
+check "--read lets Gemini read that file: no warning, STATUS=ok" '[[ $rc -eq 0 && "$go" != *"STATUS=ok"* && "$gr" == *"STATUS=ok"* && "$gr" != *"WARNING the prompt names"* ]]'
+bash "$P" --engine gemini --backend opencode --read "$PLAN" --prompt-file "$T/prompt.md" >/dev/null 2>&1; r1=$?
+check "--read on OpenCode is refused (64): it reads only inside --cwd" '[[ $r1 -eq 64 ]]'
 # Every bundled template reaches Gemini with no request for a schema it never gets.
 reset_log
 mkdir -p "$T/tpl" && cp "$SCRIPTS/../references/prompts.md" "$T/tpl/all.md"
@@ -1058,6 +1170,12 @@ check "pair_stage: a ref with paths and the checked-out commit, side by side, wi
 bash "$SCRIPTS/pair_stage.sh" "$T/staged" "$T/st1" >/dev/null 2>&1; r1=$?
 bash "$SCRIPTS/pair_stage.sh" "$T/staged2" "$T/st1@nope" >/dev/null 2>&1; r2=$?
 check "pair_stage: refuses a non-empty folder (64) and a missing ref (66)" '[[ $r1 -eq 64 && $r2 -eq 66 ]]'
+se="$(bash "$SCRIPTS/pair_stage.sh" "$T/staged-miss" "${T}/st1:src,nope1,nope2" 2>&1)"; r1=$?
+sa="$(bash "$SCRIPTS/pair_stage.sh" --allow-missing "$T/staged-allow" "${T}/st1:src,nope1" "file:${T}/st1/top.txt" 2>&1)"; r2=$?
+check "pair_stage: names every missing path at once (66); --allow-missing stages the rest; FILE= gives each loose file's staged path" '[[ $r1 -eq 66 && "$se" == *": nope1"* && "$se" == *": nope2"* && $r2 -eq 0 && "$sa" == *"WARNING"*"nope1"* && -e "$T/staged-allow/st1/src/a.txt" && "$sa" == *"FILE=$T/staged-allow/files"*"/top.txt"* ]]'
+ho="$(FAKE_CODEX=review-outside bash "$SCRIPTS/codex_review.sh" --repo "$T/staged" --prompt-file "$T/prompt.md" --out-dir "$T/staged-out" 2>&1)"; rc=$?
+HMD="$(sed -n 's/^REVIEW_MD=//p' <<< "$ho")"
+check "a staged folder's review header names the commits in SHAS.md; a finding outside the repo shows a full path, not ../" '[[ $rc -eq 0 ]] && grep -q "Reviewed:\*\* \`$(git -C "$T/st1" rev-parse v1 | cut -c1-12)" "$HMD" && ! grep -q "unknown on unknown" "$HMD" && [[ "$ho" == *"FINDING=medium Plan step wrong ($T/outside/plan.md:7)"* ]] && grep -q "$T/outside/plan.md:7" "$HMD"'
 printf 'vid' > "$T/st1/talk.mp4" && git -C "$T/st1" add talk.mp4 && git -C "$T/st1" -c user.email=t@t -c user.name=t commit -qm vid
 mkdir -p "$T/loose" && printf 'cfg\n' > "$T/loose/settings.json"
 out="$(bash "$SCRIPTS/pair_stage.sh" --exclude '*.mp4' "$T/staged3" "$T/st1" "file:$T/loose/settings.json" 2>&1)"; rc=$?

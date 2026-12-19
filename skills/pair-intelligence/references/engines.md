@@ -60,10 +60,21 @@ Tested on codex-cli 0.171.0, signed in with a ChatGPT plan.
   `codex exec` got "Operation not permitted" through a symlink. Codex's prompt
   names the denied paths (PR #23924), so it knows they exist. A denied path
   inside a git repository denies that repository's git directory too (history,
-  reflogs and stray objects can all hold the file), and a run in that repository
-  is refused: keep answer keys outside the repositories you review. Gemini reads
-  under `--cwd` and each `--image`: one that overlaps a denied path is refused
-  (exit 64), and so is `--runnable` on a repository that holds one.
+  reflogs and stray objects can all hold the file), so a run in that repository
+  reads a copy made for it (`pair_mirror.sh`): the trees of the commits it needs,
+  without the denied paths, committed with the original authors and dates so
+  their shas are the same every run, plus the uncommitted changes, also without
+  them. The copy lives under `~/.cache/pair-intelligence/mirrors/`, one folder per
+  session (a resumed one is rebuilt at the same path), and is removed after each
+  run. A resumed session must run with every deny entry it began with, config
+  lines and `--deny-read` flags alike: one missing stops it (`STATUS=deny_missing`,
+  naming the entry), so pass the same flags again. A line `<repo> :: <path>` in the list denies that path in the repository,
+  in every worktree `git worktree list` shows for it, and in a clone of the same
+  `origin`: torque keeps its benchmark answers in `agent/bench` of every checkout,
+  and on 2026-12-03 a review in the main checkout, with nothing denied, printed
+  147 lines of them from an `rg` that widened to the whole repository. Gemini
+  reads under `--cwd`, each `--image` and each `--read`: one that overlaps a
+  denied path is refused (exit 64). `--runnable` copies the copy.
 - **A cut turn returns no text.** A Codex consult at high effort over two
   repositories was cut at 600 s with nothing (2026-11-13), so a consult at
   `high` or above now defaults to 1200 s.
@@ -285,7 +296,12 @@ Tested on the Antigravity CLI (`agy`) 1.4.12 with a Gemini API key, 2026-11-02.
   addresses, wrapped in untrusted-content markers.
 - **Success** is a `result` event with status SUCCESS, a non-empty response and
   no `denied_actions`. `RUN_DIR/tools.txt` lists every tool call with the gate's
-  refusals, which is how you see what Gemini read and searched.
+  refusals, which is how you see what Gemini read and searched. A read the gate
+  refused, of a file the prompt names, makes the run `STATUS=blocked` (exit 71):
+  on 2026-12-03 a review whose plan sat in `/tmp` answered only "I am blocked,
+  please copy the file" and still reported ok. `pair.sh` also warns before the
+  run about each file the prompt names outside the readable folders; `--read
+  <path>` adds one (agy only; OpenCode reads only inside `--cwd`).
 
 Traps, each seen in testing:
 

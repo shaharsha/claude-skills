@@ -69,11 +69,15 @@ Most of the value is in the middle three, which are also the ones authors skip.
 | **Goal** — what this change is for | Without it, every finding is judged against a guess |
 | **Requirements and invariants** — what must hold | The only way it can catch "doesn't do what it promised" |
 | **Runtime context** — concurrency model, where inputs come from and whether they're trusted, scale, blast radius | Drives severity, and prevents whole classes of false positive |
-| **Settled decisions** — chosen, not up for review, with the reason it's settled | Stops it relitigating architecture (a round 1 that "fixed" a deliberate schedule move by reverting it, 2026-11-11) |
+| **The standard it must meet** — what the change promises, in one sentence, and what counts as high against it | Ends a class of finding that otherwise comes back every round: a plan ran 9 rounds of new edges until its prompt said "the fallback promises what today's one-piece read promises; high only if it can exit 0 on a missed block" (2026-12-02) |
+| **Settled decisions** — chosen, not up for review, with the reason it's settled; decisions from earlier rounds and the owner's calls belong here too | Stops it relitigating architecture (a round 1 that "fixed" a deliberate schedule move by reverting it, 2026-11-11), and stops a fresh reviewer flip-flopping: one asked to add a cutoff in round 3 and to remove it as high in round 4 (2026-12-03) |
+| **Left open on purpose, and who decides** — questions this change deliberately does not settle | Without it, each round asks for detail that decides them, and the next round finds fault with that detail (a document review went 24, 16, 14, 12 findings this way, 2026-12-01) |
+| **Declined findings, with the reason** — from earlier rounds | A fresh reviewer raises a declined low again every round otherwise (three rounds running, 2026-12-03); the templates ask it to do so only with new evidence |
 | **Out of scope** — what this change deliberately does not touch | Stops highs about work that belongs to another PR |
 | **Deliberately deferred** — known gaps that are not this change's job | Stops it reporting your backlog as defects |
 | **Constraints hit while building** — a library that doesn't behave as documented, an API that forced an awkward shape | Points it at the load-bearing weirdness. State the constraint, not your defence of it |
 | **Known-failing or skipped tests** | Otherwise reported as a defect |
+| **Assumptions about live systems** — how an external service, shell or API behaves (an empty result's status and body, a default flag), each marked checked or not | The reviewer takes what you write as fact and cannot check a live system: a wrong one became a medium (a GitHub `run:` step's shell is `bash -e`, not `-eo pipefail`), and an unchecked one hid a defect through four rounds (Tempo answers an empty window with 404 and an empty body, 2026-12-03) |
 | **Where the plan or ticket lives** — a path, if one exists | Lets it read the source of truth instead of your paraphrase |
 
 Runtime context earns its place. In testing, the reviewer raised a
@@ -100,6 +104,10 @@ Concretely:
 - Bad: "I used a read-modify-write here because the table is small and
   contention is unlikely, so I think the race is theoretical."
 - Bad: "This should be correct — I've already checked the concurrency."
+- Bad: a runtime fact you have not checked, stated as fact. Mark it unverified
+  instead, and the reviewer can say which findings rest on it.
+- Bad: a plan that still holds your verdict tables from earlier rounds. Stage a
+  copy without them: they tell a fresh reviewer what you decided.
 - Bad: a requirement you have not checked the code supports. The reviewer holds
   the change to every "must" you write: on 2026-11-12 "the legacy host must keep
   logging in", which the codebase never supported, came back as a high.
@@ -162,13 +170,25 @@ breaks it in failure_scenario, and in suggested_fix the behaviour to test
 instead or the existing test to extend. A pin that predates the change and that
 the change only re-stamps goes in scan_notes, not findings.
 
-Severity is about the consequence if the scenario occurs, confidence is about
-whether the scenario is real. Keep them independent — a certain cosmetic issue
-is low severity at high confidence, and a suspected data-loss bug is critical at
-low confidence. Report both honestly rather than hedging one into the other.
+Severity is about the consequence if the scenario occurs and how likely its
+trigger is; confidence is about whether the scenario is real. High: a wrong
+result, lost data or a security hole from inputs or states that occur in normal
+use. Medium: wrong in a reachable but uncommon case, or costly to undo. Low: it
+needs a rare trigger (a manual act in the same second, input nobody sends) and a
+retry or a person notices it; or it is wording. Keep severity and confidence
+independent: a certain cosmetic issue is low severity at high confidence.
 Say in failure_scenario whether some input reaches the defect today. One that
 waits on data, a caller or a setting that does not exist yet is latent: say so,
 and rate it no higher than medium.
+
+For a robustness gap, name the whole class of input it fails on (every shape of
+malformed row), not the one instance you found. A test or harness the author
+built as evidence for this change is in scope: report one that would still pass
+with the behaviour broken. Where the intent states how a live system behaves,
+say which findings rest on that statement.
+
+Do not raise again a finding the intent lists as declined, unless you have new
+evidence; then say what is new.
 
 Where the code is genuinely correct, say so and move on. An empty findings list
 is a valid outcome and a better answer than a padded one.
@@ -234,7 +254,8 @@ edits; rules elsewhere in the same document that this text contradicts.
 You can read files and run read-only commands; you cannot run tests or write
 files, so do not try the test suite. In docs, a runbook or a comment, stale text,
 a statement another file contradicts, and a command that would fail as written
-are defects: report them as findings, not in scan_notes.
+are defects: report them as findings, not in scan_notes. Say in each
+failure_scenario whether the text was added by this change or was already there.
 
 Report only defects with a concrete wrong outcome. An empty findings list is a
 valid answer. A missing test is not a defect. A test or assertion this change
@@ -257,7 +278,14 @@ last round read> --head <new sha>` fills `{{BEFORE_FIX_SHA}}` and
 from the branch: `git range-diff <old-base>..<old-head> <new-base>..<new-head>`
 shows which rebased commit it became. The stopping rule in
 `references/review.md` gives every fix this round however small it is, a fix
-to a fix included.
+to a fix included. Write `<fixed>` fresh for each round, with this round's edits:
+a prompt copied from the round before describes the wrong ones.
+
+**Fixes not committed yet** (a repository that needs approval for each commit):
+write `git diff <the sha the last round read>` in `<scope>` (the working tree
+against it), pass no `--base`, and fill the sha yourself. For a plan kept outside
+git, save a copy before each round (`cp plan.md plan.r3.md`): the next round
+stages `delta:plan.r3.md,plan.md`.
 
 ```
 Review only the fixes in this change. This is a pre-merge review of the author's
@@ -280,8 +308,11 @@ pins the old behaviour.
 </check>
 
 Report only defects with a concrete wrong outcome, saying for each whether some
-input reaches it today. An empty findings list is a valid answer. Return JSON
-conforming to the supplied schema.
+input reaches it today. A defect outside the changed lines goes in findings only
+when it is high; list the rest in scan_notes as outside this delta. Do not raise
+again a finding the earlier round declined, unless you have new evidence. An
+empty findings list is a valid answer. Return JSON conforming to the supplied
+schema.
 ```
 
 **For a plan**, staged with `delta:` (above), replace `<scope>` and `<check>`
@@ -355,6 +386,16 @@ against the plan you would have written.
 For each finding, name the concrete circumstance under which the plan fails.
 "This section is vague" is not a finding; "step 4 assumes the `accounts` table
 has a `version` column, and it does not, so the migration in step 6 fails" is.
+
+Severity: high when following the plan would produce a wrong result, lost data or
+a security hole in normal operation; medium for a reachable but uncommon case;
+low for a rare trigger or wording. A question the intent lists as left open on
+purpose is not a defect; a step that settles one silently is. Do not raise again
+a finding the intent lists as declined unless you have new evidence. When a
+finding is the same kind of gap as one the intent lists from earlier rounds,
+start its title with "Repeat:".
+
+End scan_notes with one line: does a defect of behaviour remain, or only wording?
 </what_counts>
 
 Return your result as JSON conforming to the supplied schema.
