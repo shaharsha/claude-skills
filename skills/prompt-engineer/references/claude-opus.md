@@ -41,6 +41,7 @@ Still served at $5/$25; prefer Opus 5.5. What differs if you're still on it:
 - Effort ladder: **`xhigh` for coding/agentic**, `high` minimum for intelligence-sensitive work, `medium`/`low` only where measured. Respects effort strictly at the low end (under-thinking risk at `low`; raise effort rather than prompting around it, or add *"This task involves multi-step reasoning. Think carefully through the problem before responding."*). When thinking is off, the model is sensitive to the word "think" - prefer "consider", "evaluate".
 - Calibrates response length to task complexity; spawns fewer subagents; better progress updates than 4.7 (remove forced-status scaffolding).
 - Minimum cacheable prompt 1,024 tokens; Microsoft Foundry caps its context at 200k.
+- **Fast mode was removed on Nov 30 2026** (`speed:"fast"` on `claude-opus-4-8` now errors; Anthropic release notes) - migrate to Opus 5.5 to keep it. Retirement not before May 28 2027.
 
 ## Migration checklists
 
