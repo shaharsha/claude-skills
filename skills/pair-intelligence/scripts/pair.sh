@@ -92,7 +92,7 @@ usage: pair.sh --prompt-file <abs path> [options]
   --label <slug>          Names the run directory (default: <mode>-<engine>)
   --model <id>            Override the model
   --effort <level>        Codex: low|medium|high|xhigh|max. Gemini: low|medium|high,
-                          and xhigh on Hydrogen and Neon
+                          and xhigh on Hydrogen, Neon and Helium, minimal on Helium
   --web off|cached|live   Web access (default by mode). Codex: its search tool.
                           Gemini/agy: cached = search only, live = search and
                           page fetches. Gemini/OpenCode: anything but off = fetch.
@@ -251,6 +251,17 @@ fi
 
 case "$ENGINE" in codex|gemini) ;; *) echo "--engine must be codex or gemini" >&2; exit 64 ;; esac
 if [[ "$ENGINE" == "gemini" ]]; then
+  # Gemini Helium (2026-12-18) is in agy's live catalog only when agy runs on its
+  # own Google login, which this skill never uses; on the Vertex and API-key
+  # routes agy 1.6.1 serves its built-in list, which lacks Helium (2026-12-19).
+  # OpenCode sends the id to the Gemini API as given, so Helium runs there until
+  # an agy release lists it. An explicit --backend agy still goes to agy.
+  _base="${MODEL#google/}"
+  [[ "$_base" =~ ^(.*)[-#](minimal|low|medium|high|xhigh)$ ]] && _base="${BASH_REMATCH[1]}"
+  if [[ -z "$BACKEND" && -z "${PAIR_GEMINI_BACKEND:-}" && "$_base" == gemini-helium ]]; then
+    BACKEND=opencode
+    echo "pair.sh: gemini-helium runs through OpenCode for now (agy's built-in model list lacks it)" >&2
+  fi
   : "${BACKEND:=${PAIR_GEMINI_BACKEND:-agy}}"
   case "$BACKEND" in agy|opencode) ;; *) echo "--backend must be agy or opencode" >&2; exit 64 ;; esac
 else
@@ -431,17 +442,19 @@ if [[ "$ENGINE" == "codex" ]]; then
     browse)   : "${EFFORT:=low}";    : "${WEB:=off}" ;;
   esac
 else
-  # Reviews and consults: Gemini 4 Neon at medium (2026-12-02). Rerunning three
-  # real torque reviews (a diff and two plans) on Neon medium and Hydrogen high,
-  # each caught the same 14 of the 24 findings of the Codex round; Neon added 9
-  # new real ones to Hydrogen's 5, with 2 wrong claims each, in 1,395 s against
-  # 1,726 s and about 30% less money. On Artificial Analysis v5 Neon medium
-  # scores 54.9 for $1.90 a task, Hydrogen high 51.0 for $1.87.
+  # Reviews and consults: Gemini 4 Neon at high (Shahar, 2026-12-19). Neon became
+  # the default on 2026-12-02 at medium: rerunning three real torque reviews (a
+  # diff and two plans) on Neon medium and Hydrogen high, each caught the same 14
+  # of the 24 findings of the Codex round, and Neon added 9 new real ones to
+  # Hydrogen's 5, with 2 wrong claims each. On Artificial Analysis index v5.1
+  # (2026-12-19) Neon scores 50.5 at medium and 56.8 at high ($4.39 a task), the
+  # gap that moved it to high; high costs about twice medium. Not yet measured
+  # at high on real reviews.
   # Other modes stay on Gemini 4 Hydrogen ($1.50 / $7.50 per 1M, half of Neon's)
   # at medium, where Neon costs about 2.4x a task on Artificial Analysis ($1.90
-  # against $0.80). A review or consult on another --model gets high, the setting
-  # each model was measured at; that effort is filled in below, once the model id
-  # is final. Gemini 4 Argon at low effort spent 0 reasoning tokens and got a math
+  # against $0.80). A review or consult gets high on any model; that effort is
+  # filled in below, once the model id is final (an effort in the id wins).
+  # Gemini 4 Argon at low effort spent 0 reasoning tokens and got a math
   # check wrong: medium or above by default.
   case "$MODE" in
     review|consult) : "${MODEL:=gemini-4-neon}" ;;
@@ -480,22 +493,23 @@ else
   # agy names a model and its effort together (gemini-4-hydrogen-high); both forms
   # are read on both backends (OpenCode would otherwise get gemini-4-neon-high#medium).
   # An id left with a second effort after one is taken off is refused, not guessed.
-  if [[ "$MODEL" =~ [-#](low|medium|high|xhigh)$ ]]; then
+  if [[ "$MODEL" =~ [-#](minimal|low|medium|high|xhigh)$ ]]; then
     id_given="$MODEL"; EFFORT="${BASH_REMATCH[1]}"; MODEL="${MODEL%?"$EFFORT"}"
-    if [[ "$MODEL" =~ [-#](low|medium|high|xhigh)$ ]]; then
+    if [[ "$MODEL" =~ [-#](minimal|low|medium|high|xhigh)$ ]]; then
       echo "--model names two efforts ($id_given); give one, as -<effort> or --effort" >&2; exit 64
     fi
   fi
-  # Only a review or consult gets here with no effort: medium on Neon, high on any
-  # other model (gemini-4-hydrogen, the default until 2026-12-02, included).
-  if [[ -z "$EFFORT" ]]; then
-    if [[ "$MODEL" == gemini-4-neon ]]; then EFFORT=medium; else EFFORT=high; fi
-  fi
-  case "$EFFORT" in low|medium|high|xhigh) ;; *) echo "Gemini --effort: low|medium|high (xhigh on Hydrogen and Neon)" >&2; exit 64 ;; esac
-  # xhigh exists on Hydrogen and Neon (GA 2026-11-18); Carbon and Argon reject it.
+  # Only a review or consult gets here with no effort: high, on any model.
+  [[ -n "$EFFORT" ]] || EFFORT=high
+  case "$EFFORT" in minimal|low|medium|high|xhigh) ;; *) echo "Gemini --effort: low|medium|high (xhigh on Hydrogen, Neon and Helium; minimal on Helium)" >&2; exit 64 ;; esac
+  # xhigh exists on Hydrogen, Neon and Helium; Carbon rejects it, and so did Argon
+  # (deprecated 2026-12-15: its requests now run on Carbon). minimal is Helium's.
   # Exact ids: a name that only contains "neon" says nothing about the model.
-  if [[ "$EFFORT" == xhigh && "$MODEL" != gemini-4-hydrogen && "$MODEL" != gemini-4-neon ]]; then
-    echo "Gemini --effort xhigh: only Gemini 4 Hydrogen and Neon have it; use high with $MODEL" >&2; exit 64
+  if [[ "$EFFORT" == xhigh && "$MODEL" != gemini-4-hydrogen && "$MODEL" != gemini-4-neon && "$MODEL" != gemini-helium ]]; then
+    echo "Gemini --effort xhigh: only Gemini 4 Hydrogen, Neon and Helium have it; use high with $MODEL" >&2; exit 64
+  fi
+  if [[ "$EFFORT" == minimal && "$MODEL" != gemini-helium ]]; then
+    echo "Gemini --effort minimal: only Gemini Helium has it; use low with $MODEL" >&2; exit 64
   fi
   [[ "$BACKEND" == "agy" ]] && MODEL="$MODEL-$EFFORT"
 fi
@@ -1062,6 +1076,7 @@ sid, failed, completed, denied, quota, results = "", False, False, False, False,
 reads = -1   # files the model read: shell commands for Codex, file tools for agy; -1 unknown
 step = None   # agy: the (type, state) of the last step before each result
 refused_reads = []   # agy: files the gate refused as outside the roots
+unknown_model = False   # agy: the model is not in agy's own list
 tokens = {}   # agy: usage summed over every result, a retried attempt's included (all of it is billed)
 if engine == "codex":
     reads = 0
@@ -1132,6 +1147,9 @@ elif engine == "agy":
                 continue
             completed = r.get("status") == "SUCCESS"
             failed = not completed
+            # agy refuses a model its own list lacks (Gemini Helium on agy 1.6.1).
+            if "invalid model selection" in (r.get("error") or ""):
+                unknown_model = True
             denied = bool(r.get("denied_actions"))
             quota = failed and "RESOURCE_EXHAUSTED" in (r.get("error") or "")
             net = failed and bool(NET.search(r.get("error") or ""))
@@ -1170,7 +1188,9 @@ else:
 errtext = errlog.read_text(errors="replace") if errlog.exists() else ""
 agy_cut = engine == "agy" and "print timeout after" in errtext
 auth = engine == "agy" and not results and rc != 0 and ("authentication required" in errtext or "authentication failed" in errtext)
-if rc in (124, 137, 142):
+if unknown_model:
+    status = "bad_model"
+elif rc in (124, 137, 142):
     status = "timeout"
 elif auth:
     status = "auth"
@@ -1265,7 +1285,7 @@ fi
 # meta.json's exit_code is this script's, the one the caller saw; the engine's own
 # is engine_exit_code (agy exits 0 on a turn it reports as failed).
 case "$STATUS" in ok) EXIT=0 ;; timeout) EXIT=124 ;; quota) EXIT=75 ;; auth) EXIT=69 ;;
-  unread) EXIT=72 ;; empty) EXIT=70 ;; blocked) EXIT=71 ;; *) EXIT=71 ;; esac
+  unread) EXIT=72 ;; empty) EXIT=70 ;; blocked) EXIT=71 ;; bad_model) EXIT=64 ;; *) EXIT=71 ;; esac
 # Gemini's git reads refused for the whole run: it read the working tree, not
 # history, so a review of a ref or a diff may have judged the wrong version
 # (2026-11-11: core.hooksPath turned git off, and all 11 answers came back unsure).
@@ -1348,6 +1368,9 @@ case "$STATUS" in
     fi
     exit 70 ;;
   incomplete) echo "the turn ended without a final step; $ANSWER holds only what arrived" >&2; exit 71 ;;
+  bad_model)
+    echo "agy does not know the model $MODEL (its list is in $EVENTS). A model newer than agy runs through --backend opencode, which calls the Gemini API with the key (Gemini Helium did on 2026-12-19); or upgrade agy: brew upgrade --cask antigravity-cli" >&2
+    exit 64 ;;
   blocked)
     python3 - "$RUN_DIR/blocked.txt" "$RUN_CWD" >&2 <<'PY' || true
 import json, sys
