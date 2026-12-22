@@ -40,7 +40,7 @@ All fetched on 2026-11-14.
 |---|---|
 | O1 | Anthropic, *How we built Claude Code auto mode*: https://www.anthropic.com/engineering/claude-code-auto-mode |
 | O2 | Anthropic tool docs, *Define tools* and *Handle tool calls*: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools and `.../handle-tool-calls` |
-| O3 | Anthropic's published Claude app system prompts: https://platform.claude.com/docs/en/release-notes/system-prompts/claude-haiku-5-5 (also `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`) |
+| O3 | Anthropic's published Claude app system prompts: https://platform.claude.com/docs/en/release-notes/system-prompts/claude-haiku-5-5 (also `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`; and, fetched on 2026-12-21, `claude-opus-5-6` and `claude-sonnet-5-6`) |
 | O4 | Anthropic, *Advisor tool*: https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool |
 | O5 | OpenAI, *Function calling*: https://developers.openai.com/api/docs/guides/function-calling |
 | O6 | OpenAI, *Using GPT-6*: https://developers.openai.com/api/docs/guides/latest-model and `.../latest-model/gpt-6-astra` |
@@ -183,7 +183,7 @@ The two points about current Claude models (take second-stage reasoning from nat
 | App builders 3 and 4 | Practice | x1xhlol, the Bolt and Lovable prompts (lines not recorded) |
 | Research 7, at most 3 clarifying questions | Practice | leaks `Anthropic/research_instructions.md:20`, `:27` |
 | Research 8, provenance and re-checks | Practice | Not recorded. The research notes credit the deep-research prompts as a group; no file or line was kept. |
-| Chat 1, refusals | O3: the Haiku 5.5 prompt (every decline stands; one sentence and an alternative; the disclaimer rule). The larger models' prompts hold a decline only in named categories: child safety (Opus 5.5, Sonnet 5.5, Fable 5.2, in two different wordings), song lyrics (Opus 5.5, Fable 5.2). The wellbeing limits for the rest of the conversation are in the Haiku 5.5 and Fable 5.2 prompts. When re-checking, search for "rest of the conversation", "rest of that conversation", "subsequent requests in the same conversation" and "later reframes": the prompts use all four. | leaks `Anthropic/claude-haiku-5.5.md:71` |
+| Chat 1, refusals | O3: the Haiku 5.5 prompt (every decline stands; one sentence and an alternative; the disclaimer rule). The larger models' prompts hold a decline only in named categories: child safety (Opus and Sonnet 5.6 / 5.5, Fable 5.2, in two different wordings), song lyrics (Opus 5.6 / 5.5, Sonnet 5.6, Fable 5.2). The wellbeing limits for the rest of the conversation are in the Haiku 5.5, Fable 5.2 and Sonnet 5.6 prompts. When re-checking, search for "rest of the conversation", "rest of that conversation", "subsequent requests in the same conversation" and "later reframes": the prompts use all four. | leaks `Anthropic/claude-haiku-5.5.md:71` |
 | Chat 2, memory | O3: the Haiku 5.5 prompt (check memory when the question is about the person) | leaks `Anthropic/claude-opus-5.5.md:546-551` (no narration) |
 | Chat 3, search by the kind of question | Practice | leaks `Misc/kagi-assistant.md:17`; `Anthropic/claude-fable-5.2.md:5727` (what never needs a search) |
 | Chat 4, reply endings | Practice | leaks `OpenAI/gpt-5.5-thinking.md:123`; `OpenAI/gpt-5.5-api.md:8` (a numeric verbosity setting) |

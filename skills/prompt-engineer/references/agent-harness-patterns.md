@@ -157,7 +157,7 @@ SKILL.md (*Context Engineering*) covers when to compact and why compaction notes
   It adds a tie-breaker: if an action "would reasonably be described as 'doing the work' rather than 'planning the work'", don't take it. A mode defined by intent ("think, don't act") leaks.
 - **Name who can switch it.** In Codex only a developer message changes the mode; user requests and tool descriptions don't. A user who asks for execution while in plan mode is treated as asking to plan the execution. Products differ, and some switch on an explicit user command, but write the rule down. Otherwise a user's "just do it" ends the mode by accident.
 - **Enforce the mode in the harness.**
-  - Make the tools a mode forbids return an error when called in that mode. Don't edit the request's tool list on a switch: that restarts the prompt cache, and on Claude 5.5-generation models it invalidates earlier thinking (SKILL.md, *Context Engineering*, the append-only bullet). A provider's append-style tool change works too: inline tool definitions on Claude (`claude.md`), an `allowed_tools` list in `tool_choice` on GPT, which keeps the full tool list in the request (`gpt.md`), a content-less `system` message on Kimi K3.x (`kimi.md`). Leave tools out of the request only when the mode is fixed for the whole conversation.
+  - Make the tools a mode forbids return an error when called in that mode. Don't edit the request's tool list on a switch: that restarts the prompt cache, and from Claude 5.5 on (and on Fable 5.1 / 5.2) it invalidates earlier thinking (SKILL.md, *Context Engineering*, the append-only bullet). A provider's append-style tool change works too: inline tool definitions on Claude (`claude.md`), an `allowed_tools` list in `tool_choice` on GPT, which keeps the full tool list in the request (`gpt.md`), a content-less `system` message on Kimi K3.x (`kimi.md`). Leave tools out of the request only when the mode is fixed for the whole conversation.
   - Give each mode an exit: an approve-plan tool, or a plan block the client renders.
   - Name the ways a turn may end in that mode. Codex's plan mode allows one complete plan block per turn and no "should I proceed?", because the user can leave plan mode themselves.
 - **Explore before asking.**
@@ -226,7 +226,7 @@ These sit on top of SKILL.md's stopping rules (*Agentic Systems*: define done, k
   Everything else stays shared.
 - **Each model gets the finishing text for its own way of stopping early.** Anthropic publishes a different block per model:
   - Fable 5.2's *Finishing work* block (`claude-fable.md`);
-  - Opus 5.5's paragraph for unattended agents (`claude-opus.md`);
+  - Opus 5.5's paragraph for unattended agents and Opus 5.6's text against overcaution (`claude-opus.md`);
   - the block for Haiku 5.5 and for Sonnet 5.5 at low effort (`claude-sonnet-haiku.md`).
 
   Small models and low effort need the most explicit version. Scaffolding written for a small model can overconstrain a large one that reads the same core (SKILL.md, *Budget Models*). LangGraph's per-model harness profiles are one way to hold the deltas (`langgraph.md`).
