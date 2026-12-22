@@ -73,8 +73,8 @@ There's nothing to run — this is a reference library the agent loads. It fires
 | Path | What |
 |---|---|
 | `SKILL.md` | The universal layer: system-prompt structure, altitude, tool descriptions, context engineering, anti-patterns, eval design |
-| `references/claude.md` | Claude / Anthropic — current models, the 5.5-generation API contract (incl. Fable 5.2's breaking changes), effort defaults, sampling, thinking, caching |
-| `references/claude-opus.md`, `claude-fable.md`, `claude-sonnet-haiku.md` | Per-model Claude prompting: Opus 5.5 / 5 / 4.8; Fable 5.2 / 5.1 and Mythos; Sonnet 5.5, Haiku 5.5, Sonnet 5, Haiku 4.5, each with its migration checklists (read with `claude.md`) |
+| `references/claude.md` | Claude / Anthropic — current models (prices, retention, limits), the API contract from Claude 5.5 on (5.6 included), structured outputs on 5.6, effort defaults, sampling, thinking, caching |
+| `references/claude-opus.md`, `claude-fable.md`, `claude-sonnet-haiku.md` | Per-model Claude prompting: Opus 5.6 / 5.5 / 5 / 4.8; Fable 5.2 / 5.1 and Mythos; Sonnet 5.6 / 5.5 / 5, Haiku 5.5 / 4.5, each with its migration checklists (read with `claude.md`) |
 | `references/claude-cost.md` | Anthropic's measured cost playbook for Claude: caching, prompt audits, effort sweeps, budgets, output shape, advisor and orchestrator (read with `claude.md`) |
 | `references/gpt.md` | GPT / OpenAI - current models, the GPT-6.3 and 6.2 API changes, verbosity, reasoning effort, caching, safeguards |
 | `references/gpt-6.md`, `gpt-hosts.md` | Per-model prompting and the migration checklists for the GPT-6 models (GPT-6.3 Astra, GPT-6.2, GPT-6 Astra, 6.1 Terra), with the "stop doing" list; host request contracts on Azure / Microsoft Foundry and AWS Bedrock (read with `gpt.md`) |
