@@ -22,7 +22,7 @@ A finished still becomes a 3-15 s clip with an image-to-video model. Then, if a 
 | Any model inside ElevenLabs Flows | ElevenLabs API | one key for everything | API access needs the Pro plan (402 `paid_plan_required`) and the key's `image_video_generation` permission (401 without it); Omni there is app-only |
 
 For lip-sync, choose by how many faces the part shows. Both models work video-to-video, so they keep the clip's motion and re-time only the mouth:
-- **One visible face: Eleven Lipsync** (`scripts/lipsync_eleven.py`), less than half the price of Sync 3 and as clean in the frames of one same-line test on a drawn face (the agent's reading; get the human's verdict on the first shot).
+- **One visible face: Eleven Lipsync** (`scripts/lipsync_eleven.py`), less than half the price of Sync 3 and the one the human preferred on a photoreal clip synced with both (2026-12). On a drawn face it looked as clean in the frames, so get the human's verdict on the first drawn shot.
 - **Two or more faces: Sync 3 on fal** (`scripts/lipsync_fal.py`), the one that takes a point on the speaker's face.
 
 Comparison and prices: `references/providers.md` and `references/lipsync.md`.
