@@ -20,9 +20,11 @@ This skill is what a full animated episode taught about each of those.
 | `scripts/omni_generate.py` | Still to 3-15 s clip with Gemini Omni 1.2 Flash through Google's Interactions API; clip length per job or `--duration`; multiple takes; never overwrites; retries 429/5xx; no partial files |
 | `scripts/take_sheet.py` | `sheet`: one image with rows = takes and columns = times, for comparing takes. `point`: a frame with a box at a pixel, to confirm a lip-sync speaker point |
 | `scripts/lipsync_parts.py` | `normalize`: clip to exactly N frames (offset, slow-down, fps, scale, last-frame hold). `split`: shot into one-speaker parts with padded audio. `join`: synced parts back together, frame-exact |
+| `scripts/fal_video.py` | Still to clip with any fal image-to-video model (Kling 4.5, Seedance 2.6 Flash) for shots that need stronger acting than Omni gives |
+| `scripts/lipsync_eleven.py` | Eleven Lipsync for parts with one visible face; same `--jobs` file as `lipsync_fal.py` |
 | `scripts/lipsync_fal.py` | Sync 3 lip-sync on fal (`fal-ai/sync-lipsync/v3`) with a speaker point; upload, queue, poll, download; batch with `--jobs` |
 
-All four are Python standard library plus ffmpeg. No SDKs.
+All six are Python standard library plus ffmpeg. No SDKs.
 
 ## Install
 
@@ -46,7 +48,8 @@ ln -s "$PWD/claude-skills/skills/generating-video-clips" ~/.claude/skills/genera
 
 - Python 3 and ffmpeg/ffprobe (7 or newer).
 - `GEMINI_API_KEY`: a Google AI Studio key, for Omni.
-- `FAL_KEY`: the full fal key, exactly as fal shows it, for lip-sync.
+- `FAL_KEY`: the full fal key, exactly as fal shows it, for Kling, Seedance and Sync 3 lip-sync.
+- `ELEVENLABS_API_KEY` with the lip-sync read and write permissions, for Eleven Lipsync.
 - Keys come from the environment only and are never printed.
 
 ## Quick start

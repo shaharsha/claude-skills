@@ -96,6 +96,7 @@ Sheet every take (generating-video-clips `take_sheet.py`). For a whole batch at 
 Sampled frames miss fast glitches: an object that jumps for half a second, a hand that flips. When the human names one, extract the frames of that second at 0.2 s steps and read them before choosing the fix.
 - **Gate:** motion, from sheets.
 - **Cost:** about $0.07 per second of clip at 720p (Gemini Omni 1.2 Flash), per take: a 6 s shot is about $0.42 per take, so `--takes 2` on every shot doubles the bill. Start with one take and retake only what fails. `animate` prints an estimate before it starts, names the shots without a `dur`, and prints the cost of what it made. A Tier 1 Gemini key allows 40 clip requests a day, so a full episode with retakes may take more than a day or a higher tier.
+- **A flat take on a key shot:** first sharpen its motion prompt (generating-video-clips, "A shot that needs more acting") and rerun `animate` with `--takes 3`. If that fails and the human agrees to another provider, make that one clip with `fal_video.py` from generating-video-clips (Kling 4.5 or Seedance 2.6 Flash), save it as `video/omni/<shot>.mp4`, and rebuild. Keep Omni for the rest: Kling costs about 3.5 times as much per second.
 
 ## 10. Lip-sync
 
