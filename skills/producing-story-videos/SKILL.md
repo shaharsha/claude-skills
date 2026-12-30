@@ -20,7 +20,7 @@ A voiced, subtitled story video, vertical or landscape: an animated episode with
 - Python 3 with `pip install -r <this-skill-dir>/requirements.txt` (Pillow built with RAQM, numpy; OpenCV optional).
 - ffmpeg 7 or newer.
 - Fonts: styles and subtitles name font keys (`bold`, `hblack`, `black` in the example) that `fonts` maps to installed `.ttf` files. For Hebrew and Latin, Rubik and Heebo (free, Google Fonts) work well; `check` blocks on a missing one.
-- Keys in env vars, set in every shell that runs the engine: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (lip-sync only), and `OPENAI_IMAGE_API_KEY` unless the project makes its images with Nano Banana 3 (`images.provider: "gemini"`).
+- Keys in env vars, set in every shell that runs the engine: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (only to lip-sync shots with two or more faces), and `OPENAI_IMAGE_API_KEY` unless the project makes its images with Nano Banana 3 (`images.provider: "gemini"`).
 
 To see the whole pipeline work with no API calls, run `python3 <this-skill-dir>/engine/episode.py /tmp demo`, then `check` and `build` the demo project it creates.
 

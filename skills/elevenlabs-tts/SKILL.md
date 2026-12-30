@@ -185,7 +185,7 @@ To put someone's voice on singing, rap or any recorded performance, use the voic
 python3 <this-skill-dir>/scripts/change_voice.py VOICE_ID verse.wav lines.json out.wav --language-code he
 # lines.json: [{"text": "...", "start": 0.0, "end": 2.6}, ...]   seconds inside verse.wav
 ```
-`verse.wav` is one performer's vocals without the music (stem separation first). The script prints how many words of each line came through in every take and in the original, builds `out.wav` from the best ones at the original's loudness, and names the lines that are still weak. On one rapped Hebrew verse no single take had every line right, and three takes together did. The human, a native speaker, said the voices sounded good on a finished Hebrew rap made this way (2026-12), although Hebrew is not on the model's language list. Scribe checks words, not accent, so still have a native speaker hear one line of each new voice. Putting the verse back into a song: producing-story-videos, `references/music-video.md`.
+`verse.wav` is one performer's vocals without the music (stem separation first). The script prints how many words of each line came through in every take and in the original, builds `out.wav` from the best ones at the original's loudness, and names the lines that are still weak. On one rapped Hebrew verse no single take had every line right, and three takes together did. The human, a native speaker, said the voices sounded good on a finished Hebrew rap made this way (2026-12), although Hebrew is not on the model's language list. Scribe checks words, not accent, so still have a native speaker hear one line of each new voice. Model id, singing mode and limits: `references/api.md` §11. Putting the verse back into a song: producing-story-videos, `references/music-video.md`.
 
 ## Pronunciation, names and A/B tests
 
@@ -199,10 +199,6 @@ Never decide by reading a transcript. Put the variants in one file and let the h
 python3 <this-skill-dir>/scripts/ab_concat.py ab.mp3 v1.mp3 v2.mp3 v3.mp3   # prints A 0:00.00 / B 0:03.41 / ...
 ```
 On-screen text keeps normal Hebrew spelling: the Latin respelling is TTS input only.
-
-## Changing the voice of an existing recording
-
-To keep a performance (spoken or sung) and swap only the voice, use Voice Changer v2, not TTS: model id, singing mode and what to check are in `references/api.md` §11.
 
 ## Music and sound effects
 
