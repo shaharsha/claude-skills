@@ -88,7 +88,15 @@ def run(video, audio, out, key, face=None, sync_mode="cut_off", opener=urllib.re
         poll=5, max_wait=1800):
     try:
         args = build_args(upload(video, key, opener), upload(audio, key, opener), face, sync_mode)
-        sub = _json(f"{QUEUE}/{MODEL}", key, args, opener)
+    except Exception as e:  # nothing was submitted, nothing billed: a plain rerun is safe
+        return _why(e)
+    return submit_and_fetch(MODEL, args, out, key, opener, sleep, poll, max_wait)
+
+
+def submit_and_fetch(model, args, out, key, opener=urllib.request.urlopen, sleep=time.sleep, poll=5, max_wait=1800):
+    """Queue any fal video model, wait, download result.video.url to out. Returns "OK" or a reason."""
+    try:
+        sub = _json(f"{QUEUE}/{model}", key, args, opener)
     except Exception as e:  # nothing was submitted, nothing billed: a plain rerun is safe
         return _why(e)
     # from here on the job runs (and bills) at fal: every failure names it so the result can be fetched later

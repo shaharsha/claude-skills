@@ -89,6 +89,7 @@ Image 1 is the approved draft of this card. Redo it as the finished version: imp
 The same pipeline works for photoreal stills (a person as a superhero, say), with differences seen in one 2026-10 run. Only do this for people who agreed to it.
 - **OpenAI's output moderation is stricter on photoreal edits of a real photo.** A Flare draft was blocked as "other", and a revealing costume as "sexual". What passed: a fuller costume (armor with shoulder pieces rather than a strapless top) and softer identity wording ("a reference for the person's face, hair and skin tone" instead of "preserve the face exactly, instantly recognizable"). The same strong wording passed for a comic-book style.
 - **Costume archetypes override details.** A prompt that asked for leggings came back with bare legs, because the model followed the classic heroine look. Describe the whole costume concretely, garment by garment.
+- **For a photoreal likeness, start with Nano Banana 3** (2K, ~$0.08, ~40 s). In a 2026-12 test both models got the same design draft plus two photos of one man: someone who knows him said the Nano Banana 3 face looked like him and the 2.6 Sunburst `max` face did not. For drawn panels the order was the other way round (see the table below).
 - **Two references for a likeness edit worked:** Image 1 = the approved design draft (costume, lighting, palette), Image 2 = the original photo, labeled as a face reference only.
 - If OpenAI refuses a variant, the still you already have can still be animated (see generating-video-clips): Google's video model accepted it.
 
@@ -101,6 +102,18 @@ The same pipeline works for photoreal stills (a person as a superhero, say), wit
 | Promote | Sunburst `max` | ~$0.18 |
 
 With retakes, budget about $0.30 per character.
+
+## A new scene from an approved card: which model (2026-12)
+
+One test: the same card plus a face photo, a new costume and setting, 9:16.
+
+| Model | Likeness to the card | Acting and prompt detail | Cost, time |
+|---|---|---|---|
+| 2.6 Sunburst `max` | closest, and the closest match to the card's line work and palette | good | $0.19, 93 s |
+| 2.6 Flare `max` | close, but it repeated the card's own smile | weaker | $0.19, 31 s |
+| Nano Banana 3, 2K | recognizable but more generic, paler palette | best: it drew the expression and mouth the prompt asked for | $0.07-0.09, ~40 s |
+
+So use Sunburst for panels where friends must recognize the face, and Nano Banana 3 for trying out poses and expressions, or for scenes with small faces.
 
 ## Failures and fixes
 

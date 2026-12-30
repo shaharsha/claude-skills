@@ -424,3 +424,54 @@ def test_split_warns_on_tiny_or_outside_parts(tmp_path, capsys):
     err = capsys.readouterr().err
     assert "S1_0" in err and "frames" in err          # two lines start together: a 0-frame part
     assert "c" in err and "after the shot ends" in err
+
+
+# ---- fal_video, lipsync_eleven
+import fal_video as FV  # noqa: E402
+import lipsync_eleven as LE  # noqa: E402
+
+
+def test_fal_video_args_use_the_models_own_image_field():
+    assert FV.build_args("u", "p", "start_image_url", {"duration": 6}) == {"start_image_url": "u", "prompt": "p", "duration": 6}
+
+
+def test_fal_video_requires_a_duration(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["f", "m", "i.png", "o.mp4", "--prompt", "x"])
+    monkeypatch.setattr(LF, "upload", lambda *a, **k: pytest.fail("must not upload"))
+    with pytest.raises(SystemExit):
+        FV.main()
+
+
+def eleven_opener(states):
+    def opener(req, timeout=0):
+        if req.get_method() == "POST":
+            assert req.get_header("Xi-api-key") == "k" and b"eleven_lipsync_v1" in req.data and b'name="audio_file"' in req.data
+            return Resp(json.dumps({"lipsync_id": "l1", "status": "preparing"}).encode())
+        if req.full_url.endswith("/v1/lipsync/l1"):
+            s = states.pop(0)
+            return Resp(json.dumps({"lipsync_id": "l1", "status": s, "error": "no face" if s == "rejected" else None,
+                                    "outputs": {"synced_video": {"url": "https://cdn/out.mp4"}}}).encode())
+        return Resp(b"SYNCED")
+    return opener
+
+
+def test_lipsync_eleven_polls_then_downloads(tmp_path):
+    v, a = tmp_path / "v.mp4", tmp_path / "a.wav"; v.write_bytes(b"v"); a.write_bytes(b"a")
+    out = tmp_path / "o.mp4"
+    assert LE.run(str(v), str(a), str(out), "k", opener=eleven_opener(["processing", "completed"]), sleep=lambda s: None) == "OK"
+    assert out.read_bytes() == b"SYNCED"
+
+
+def test_lipsync_eleven_rejected_leaves_no_file(tmp_path):
+    v, a = tmp_path / "v.mp4", tmp_path / "a.wav"; v.write_bytes(b"v"); a.write_bytes(b"a")
+    msg = LE.run(str(v), str(a), str(tmp_path / "o.mp4"), "k", opener=eleven_opener(["rejected"]), sleep=lambda s: None)
+    assert msg.startswith("rejected: no face") and "l1" in msg and not (tmp_path / "o.mp4").exists()
+
+
+def test_lipsync_eleven_leaves_face_points_to_fal(tmp_path, monkeypatch, capsys):
+    jobs = tmp_path / "j.json"; jobs.write_text(json.dumps([{"video": "v.mp4", "audio": "a.wav", "out": "o.mp4", "face": "1,2@3"}]))
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "k")
+    monkeypatch.setattr(LE, "run", lambda *a, **k: pytest.fail("must not run"))
+    monkeypatch.setattr(sys, "argv", ["l", "--jobs", str(jobs)])
+    LE.main()
+    assert "left for lipsync_fal.py" in capsys.readouterr().out

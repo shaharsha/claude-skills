@@ -57,7 +57,8 @@ Exploring directions / "a few quick options" / testing whether a prompt works?
   NO  ↓
 
 Close-up photoreal human face where skin texture is the point?
-  YES → Sunburst max first; if skin reads over-sharpened on zoom,
+  YES → A specific real person who must be recognized: gemini-nano-banana-3 at 2K first.
+        Anyone else: Sunburst max first; if skin reads over-sharpened on zoom,
         compare with gemini-3-pro-image 4K and let the human pick.
   NO  ↓
 
@@ -181,5 +182,5 @@ GPT Image 2, 2.5 and 2.6 (Flare and Sunburst) share token rates ($30/1M image ou
 
 - The user wants a full vector brand system (logo variants, favicons, tokens). 2.6 can return one SVG per call (`--output-format svg`, needs OpenAI project access); for a whole system use the `brand-assets` skill, or Recraft V4.1 Vector (`recraftv4_1_vector`, not wired into these scripts).
 - The user wants exact pixel dimensions outside the supported sizes (e.g. 1200×630). Generate at the closest supported aspect, then crop/resize.
-- The user wants a real-world photo of a specific real person. Both providers refuse or produce inaccurate likenesses, and there are policy issues.
+- The user wants a realistic image of a real person who hasn't agreed to it, or one meant to pass as a genuine photo. For someone who agreed (a friend in an obvious costume scene, say), see "Photoreal versions of a real person" in [reference/characters-from-photos.md](reference/characters-from-photos.md).
 - The user wants general "AI art" without a design brief — point them to ChatGPT or the Gemini app; this skill is tuned for design work.

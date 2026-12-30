@@ -20,7 +20,25 @@ Lip-sync models offered in ElevenLabs Flows (credits per second of output, 2026-
 | Veed Fabric | 1,212 | avatar |
 | OmniHuman 1.5 | 1,267 | avatar |
 
-The default is **Sync 3 on fal directly** (`fal-ai/sync-lipsync/v3`, about $0.133 per output second): no Flows plan gate, and the human called its result on a drawn face "perfect".
+**Sync 3 on fal** (`fal-ai/sync-lipsync/v3`, about $0.133 per output second) is the model for any part with more than one face, because it takes a speaker point. The human called its result on a drawn face "perfect".
+
+**Eleven Lipsync** (`eleven_lipsync_v1`, released 2026-12-21) is the default for a part with one visible face.
+
+### Same clip, same Hebrew line, five models (2026-12)
+
+One drawn face, 6 s, judged by the agent on mouth crops at 12 frames a second (no human verdict yet), so treat the order as a starting point:
+
+| Model | $/s | Time | What the mouth crops showed |
+|---|---|---|---|
+| Eleven Lipsync | ~0.055 | 44 s | lips closed on every "m" and "v", rounded on "o"; sharp |
+| Sync 3 | 0.133 | 62 s | same shapes; a slightly soft mouth on two fast frames |
+| Veed 2 | 0.07 | 33 s | good shapes; draws pinker, fuller lips than the character has |
+| Descript 2.5 | 0.08 | 32 s | good shapes, some closures a frame or two late |
+| HeyGen Avatar 6 | 0.10 | 83 s | good mouth, but it performs the line again: the head pose and gestures no longer match the source clip |
+
+On a photoreal clip of the same length and line, Eleven Lipsync and Sync 3 both closed and rounded the lips in the right places and kept the beard intact.
+
+HeyGen Avatar 6 is therefore not a lip-sync step. It is an option when the clip's own motion doesn't matter.
 
 ## Speaker selection
 

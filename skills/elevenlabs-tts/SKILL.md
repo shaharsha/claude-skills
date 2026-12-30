@@ -191,6 +191,10 @@ python3 <this-skill-dir>/scripts/ab_concat.py ab.mp3 v1.mp3 v2.mp3 v3.mp3   # pr
 ```
 On-screen text keeps normal Hebrew spelling: the Latin respelling is TTS input only.
 
+## Changing the voice of an existing recording
+
+To keep a performance (spoken or sung) and swap only the voice, use Voice Changer v2, not TTS: model id, singing mode and what to check are in `references/api.md` §11.
+
 ## Music and sound effects
 
 ```bash

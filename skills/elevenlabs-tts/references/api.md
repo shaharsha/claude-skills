@@ -94,7 +94,7 @@ Tags count as characters, and since 2026-10-26 a request under one credit is bil
 
 - Every Voice Library voice works on v4 (17,500+).
 - **Instant clones (IVC)** need no training for v4. **Professional clones (PVC)** need v4 fine-tuning (My Voices → hover → "+" next to Eleven v4; open to all workspaces since 2026-11-02). A fine-tuned clone "may sound quite different from its v3 version", and v4 reproduces recording flaws more faithfully.
-- Speech-to-speech is now **Voice Changer**, `POST /v1/voice-changer/{voice_id}` (2026-10-26); the old `/v1/speech-to-speech` paths still work but are deprecated. It has no v4 model.
+- Speech-to-speech is now **Voice Changer**, `POST /v1/voice-changer/{voice_id}` (2026-10-26); the old `/v1/speech-to-speech` paths still work but are deprecated. It has no v4 model. **Send `model_id: eleven_voice_changer_v2`** (2026-12-14): without it the API runs the English-only v1. The request is multipart: the recording as `audio`, the rest as form fields, and the reply is the audio file. For sung audio add `voice_changer_mode=singing` and send clean vocals with no backing track, up to 5 minutes a request. Its language list has 29 languages and no Hebrew; on one sung Hebrew line it still kept every word where `eleven_multilingual_sts_v2` lost two, and held the singer's loudness better (3.6 dB drift against 5.3 dB). A native speaker has to judge the accent: A/B one line before converting a song.
 - Voice Design has no v4 model (`eleven_multilingual_ttv_v2`, `eleven_ttv_v3`); designed voices work on v4 but "may be less performative".
 
 ## 12. SDK
