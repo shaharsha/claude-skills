@@ -52,7 +52,7 @@ It drives three sibling skills, which must sit next to it: [image-generation](..
 
 - Python 3 with `pip install -r requirements.txt`: Pillow built with RAQM (for Hebrew and Arabic) and numpy. OpenCV is optional, for equal face sizes in the group shot.
 - ffmpeg 7 or newer.
-- Keys in env vars: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (lip-sync), and `OPENAI_IMAGE_API_KEY` unless images come from Nano Banana 3.
+- Keys in env vars: `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `FAL_KEY` (only to lip-sync shots with two or more faces), and `OPENAI_IMAGE_API_KEY` unless images come from Nano Banana 3.
 
 ## Quick start
 
