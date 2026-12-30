@@ -54,7 +54,7 @@ Only the verse is rebuilt from the separated tracks; the rest stays the original
 - Only the lines in the JSON are kept: ad-libs, breaths and doubles between them become silence. List the ones you want as lines too.
 - A **spoken** line with no beat under it (an outro, an aside) comes out clearer as fresh `eleven_v4` speech in that voice than as converted singing.
 - Use a real person's voice only with their agreement, and remind the human of anyone who has not been asked before they share the video.
-- The human judges the accent and the likeness. Say which lines Scribe misheard, with their times.
+- The human judges the accent and the likeness. Hebrew rap came out well with cloned voices (one song, 2026-12). Say which lines Scribe misheard, with their times.
 
 ## The title
 
