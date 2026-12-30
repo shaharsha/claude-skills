@@ -51,8 +51,15 @@ def inputs(ep, shot):
 def manifest(ep, shot):
     """The record written next to a joined shot: its inputs plus the face points its parts were synced with."""
     faces = ep.data.get("lipsync", {}).get("faces", {})
-    return json.loads(json.dumps({"inputs": inputs(ep, shot),
-                                  "faces": {k: v for k, v in faces.items() if k.split("|")[0] == shot["id"]}}))
+    rec = {"inputs": inputs(ep, shot), "faces": {k: v for k, v in faces.items() if k.split("|")[0] == shot["id"]}}
+    if shot["id"] in one_face(ep):  # only then, so records made before this option stay current
+        rec["one_face"] = True
+    return json.loads(json.dumps(rec))
+
+
+def one_face(ep):
+    """Shots with exactly one visible face: Eleven Lipsync, no face point needed."""
+    return set(ep.data.get("lipsync", {}).get("one_face", []))
 
 
 def current_final(ep, shot):
@@ -150,6 +157,7 @@ def prep(ep, shots, only=None):
     os.makedirs(ep.path("build", "review"), exist_ok=True)
     for n in range(0, len(items), 8):
         _sheet(items[n:n + 8], ep.path("build", "review", f"lipsync_sheet_{n // 8}.jpg"))
+    items = [i for i in items if i[1].split("|")[0] not in one_face(ep)]
     print(f"  {len(items)} parts need a face point: read parts/<shot>_<k>_mid.png, add lipsync.faces['<shot>|<k>'] = [x, y]")
 
 
@@ -157,10 +165,15 @@ def run(ep, shots, only=None, workers=6):
     faces = ep.data.get("lipsync", {}).get("faces", {})
     ok = checked(ep, shots, only)
     synced_with = {sid: (_read(ep.path("lipsync", "final", f"{sid}.json")) or {}).get("faces", {}) for sid in ok}
-    jobs, missing, moved = [], [], []
+    jobs, single, missing, moved = [], [], [], []
     for p in plan_parts(ep, shots):
         key = f"{p['shot']}|{p['k']}"
         if p["skip"] or p["shot"] not in ok:
+            continue
+        if p["shot"] in one_face(ep):
+            single.append({"video": ep.path("lipsync", "parts", f"{p['shot']}_{p['k']}.mp4"),
+                           "audio": ep.path("lipsync", "parts", f"{p['shot']}_{p['k']}.wav"),
+                           "out": ep.path("lipsync", "out", f"{p['shot']}_{p['k']}.mp4"), "seconds": (p["f1"] - p["f0"]) / ep.fps})
             continue
         if key not in faces:
             missing.append(f"{key} ({p['who']})")
@@ -178,14 +191,19 @@ def run(ep, shots, only=None, workers=6):
     if moved:
         print(f"  face point changed, re-syncing: {', '.join(os.path.basename(f) for f in moved)} "
               f"(old parts in {_retire(ep, moved)})")
-    secs = sum(j["seconds"] for j in jobs if not os.path.exists(j["out"]))
-    print(f"  {len(jobs)} part(s) to sync, {secs:.1f} s of video not yet synced: about ${secs * 0.133:.2f} (Sync 3 on fal, ~$0.133/s)")
-    if jobs:
-        os.makedirs(ep.path("lipsync", "out"), exist_ok=True)
-        f = ep.path("lipsync", "out", "_jobs.json")
-        json.dump(jobs, open(f, "w"), indent=1)
-        subprocess.run([sys.executable, G.tool("generating-video-clips", "scripts", "lipsync_fal.py"), "--jobs", f,
-                        "--concurrency", str(workers)])
+    for js, price, name, script, conc in ((single, 0.055, "Eleven Lipsync, one face", "lipsync_eleven.py", 2),
+                                          (jobs, 0.133, "Sync 3 on fal", "lipsync_fal.py", workers)):
+        if not js and js is single:
+            continue
+        secs = sum(j["seconds"] for j in js if not os.path.exists(j["out"]))
+        print(f"  {len(js)} part(s) to sync, {secs:.1f} s of video not yet synced: about ${secs * price:.2f} ({name}, ~${price}/s)",
+              flush=True)
+        if js:
+            os.makedirs(ep.path("lipsync", "out"), exist_ok=True)
+            f = ep.path("lipsync", "out", "_jobs_one_face.json" if js is single else "_jobs.json")
+            json.dump(js, open(f, "w"), indent=1)
+            subprocess.run([sys.executable, G.tool("generating-video-clips", "scripts", script), "--jobs", f,
+                            "--concurrency", str(conc)])
     return join_all(ep, shots, only, ok)
 
 

@@ -1,6 +1,6 @@
 ---
 name: producing-story-videos
-description: Use when making a voiced or narrated story video - an animated, anime or cartoon episode, a couple's or family story told from their photos, a birthday, wedding or farewell video, a tribute, a short for a group chat, a music video with characters - from photos, a chat export, a story idea or a script, in any visual style (living photos, cartoon, anime, 3D, watercolor), Hebrew/RTL or English. Also use when such a video has subtitles or cards too fast to read, music stopping early, the ending cut off, lines buried under music, mouths out of sync, a gesture before its line, or one face bigger than the others in a group shot.
+description: Use when making a voiced or narrated story video - an animated, anime or cartoon episode, a couple's or family story told from their photos, a birthday, wedding or farewell video, a tribute, a short for a group chat, a music video for a finished song (Suno, Lyria) with lyrics and lip-synced singers - from photos, a chat export, a story idea or a script, in any visual style (living photos, cartoon, anime, 3D, watercolor), Hebrew/RTL or English. Also use when such a video has subtitles or cards too fast to read, music stopping early, the ending cut off, lines buried under music, mouths out of sync, a gesture before its line, one face bigger than the others in a group shot, cuts drifting off the beat, or every shot looking the same.
 ---
 
 # Producing story videos
@@ -33,16 +33,20 @@ Every gate is a stop: send the artifact, ask, wait. Commands are `python3 <this-
 | 1 | Story and script | `script.md` from `templates/script.template.md` | the script, and every sensitive topic | - |
 | 2 | Character bible | `templates/characters.template.md`, then `characters` in episode.json | - | - |
 | 3 | Faces, cards, promote | `chars face`, `chars card key=face.png`, `chars final keys` | likeness, on one sheet of all cards | ~$0.30 per character |
-| 4 | Panels | `panels draft`, then `panels final ids` | every panel, on a sheet | ~$0.30 per panel |
+| 4 | Direct, then panels | the shot plan in `references/directing.md`, then `panels draft` and `panels final ids` | every panel, on a sheet | ~$0.30 per panel |
 | 5 | Voices | one sample per voice (elevenlabs-tts) | every voice, by ear, before the batch | cents |
 | 6 | Lines | `lines` | the set by ear, with timestamps; names A/B | cents to a few $ |
 | 7 | Music and SFX | `sound` | the music | cents |
 | 8 | **Animatic** | `build` (no clips yet: stills with camera moves) | **pace and order, before any video spend** | free |
 | 9 | Animation | `animate`, sheets, retakes with `animate S --takes 2` + `animate pick S K` | motion, from sheets | ~$0.07 per second of clip at 720p, per take |
-| 10 | Lip-sync | `lipsync prep`, face points in config, `lipsync run` | spot-check frames | ~$0.13 per second |
+| 10 | Lip-sync | `lipsync prep`, `one_face` or face points in config, `lipsync run` | spot-check frames | ~$0.055 per second with one face, ~$0.13 with more |
 | 11 | Edit and deliver | `build`, `sheet`, `deliver` | the human watches the mp4 | free |
 
 Commands, inputs, outputs and failure handling for each phase: `references/pipeline.md`.
+
+**A song that already exists** turns this around: the song decides the cuts and goes into the file untouched. Read `references/music-video.md` before writing `episode.json`.
+
+**Before drawing any panel, read `references/directing.md`** and give every shot its own angle, camera move and acting beat. Without that plan the stills all come out as chest-up shots at eye level, and the animation can't fix it.
 
 ## Writing the script
 
@@ -65,7 +69,8 @@ Rules that held up (details and a worked example: `references/script-writing.md`
 - `shots`: image, lines (`"02-3@-0.4"` overlaps the previous line), pads, `mindur`, camera, fx, sfx, overlays, clip offset and speed.
 - `animate`: per shot, its panel, the motion prompt and `dur`, the clip length in whole seconds (3-15). Without `dur`, Omni makes and bills a 10 s clip.
 - `music_cues`: `[cue, from shot, to shot, volume, offset]`. The build warns when a cue is shorter than its window.
-- `lipsync`: which shots, which lines to skip, one face point per part.
+- `lipsync`: which shots, which lines to skip, `one_face` for shots with a single visible face (Eleven Lipsync, less than half the price), one face point per part for the rest (Sync 3).
+- `soundtrack` and a line's `at`: a finished song and its lyric times (`references/music-video.md`).
 - `prompts`: override `char_style` and `panel_style` for a different look (3D cartoon, watercolor, photoreal).
 
 ## Building and reviewing
@@ -79,6 +84,7 @@ Rules that held up (details and a worked example: `references/script-writing.md`
   - `review_clips.py`: a batch of clips on sheets, with hard cuts listed.
   - `lipsync_points.py`: the lip-sync face points, found by Gemini and drawn on a sheet for you to check.
   - `split_line.py`: one long take cut into consecutive subtitled lines at its quiet points.
+  - `song_lines.py`: every sung line cut out of a vocals track, for lip-sync.
 - **`check` before every build:** missing assets, keys, sibling skills, and overlay text wider than the frame.
 - **Durations are verified at the end of every build.** Audio shorter than video fails the build instead of cutting the ending.
 - **Before sending:** `references/qa-checklist.md`.

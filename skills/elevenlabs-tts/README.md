@@ -33,6 +33,8 @@ scripts.json ──▶ generate_tts.py (eleven_v4, one setting, 429-safe, manife
                                      align_narration.py (forced alignment, tags stripped) ──▶ alignment/*.json
 ```
 
+It also gives a sung or rapped recording another voice: `change_voice.py` converts it several times, checks the words of every line with Scribe and joins the best take of each.
+
 ## Install
 
 **Claude Code**

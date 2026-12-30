@@ -37,8 +37,15 @@ def check(ep):
     for k in ep.data.get("fonts", {}):
         if not os.path.exists(ep.font(k)):
             blockers.append(f"font '{k}' missing: {ep.font(k)}")
+    if ep.data.get("soundtrack") and not os.path.exists(os.path.join(ep.root, os.path.expanduser(ep.data["soundtrack"]))):
+        blockers.append(f"soundtrack missing: {ep.data['soundtrack']}")
+    synced = set(ep.data.get("lipsync", {}).get("shots", []))
+    sung = {x.partition("@")[0] for s in ep.shots if s["id"] in synced for x in s.get("lines", [])}
     for lid in ep.lines:
-        if not os.path.exists(ep.line_audio(lid)):
+        if ep.lines[lid].get("at"):  # the build takes a sung line from the song; only lip-sync needs it as a file
+            if lid in sung and not os.path.exists(ep.line_audio(lid)):
+                notes.append(f"line {lid} is not cut from the vocals yet (scripts/song_lines.py PROJECT vocals.wav)")
+        elif not os.path.exists(ep.line_audio(lid)):
             src = ep.lines[lid].get("split_from")
             how = f"scripts/split_line.py PROJECT {src} ..." if src else "episode.py lines"
             blockers.append(f"line audio missing: {ep.line_audio(lid)} ({how})")
@@ -74,6 +81,8 @@ def check(ep):
     for name in used:
         st = ep.styles.get(name, {})
         kind = st.get("kind", "text")
+        if kind == "image" and not os.path.exists(os.path.join(ep.root, os.path.expanduser(st.get("image", "")))):
+            blockers.append(f"style {name}: image missing {st.get('image')}")
         if kind == "text":
             need.setdefault(st.get("font", ""), f"style {name}")
         elif kind == "band":

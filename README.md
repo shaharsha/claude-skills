@@ -140,7 +140,7 @@ Each links to its own README — what it does, why it exists, install, and the g
 | Skill | What it does |
 |---|---|
 | [generating-video-clips](skills/generating-video-clips) | Still to short clip with Gemini Omni, takes reviewed on frame sheets, and mouths lip-synced to your own dialogue with Sync 3 on fal, one speaker per part, frame-exact. |
-| [producing-story-videos](skills/producing-story-videos) | A voiced, subtitled story video, an animated episode or a couple's or family story told from their photos, from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue. |
+| [producing-story-videos](skills/producing-story-videos) | A voiced, subtitled story video, an animated episode or a couple's or family story told from their photos, from photos and a script: one episode.json, one engine, human gates at every paid step, timing driven by the real dialogue. Also a music video for a finished song: cuts on its beat, lyrics, lip-synced singers. |
 
 ## How they compose
 

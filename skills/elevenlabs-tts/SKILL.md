@@ -1,6 +1,6 @@
 ---
 name: elevenlabs-tts
-description: Use when generating speech, voiceover, narration or any spoken audio with ElevenLabs in any language (Hebrew, English, mixed), including the everyday ask "make me an MP3 explaining X" - an audio briefing of a plan, thread, meeting or open decisions for someone to listen to. Also for audio-tag scripts, eleven_v4 settings, batches of clips, cloned or library voices, one file joined from several clips, or word timings for subtitles and synced animation. Use when output reads tags aloud, sounds monotone or over-acted, drifts between clips, mispronounces a term or Hebrew name, returns 429s, when ffmpeg hangs joining clips, or subtitles drift after tagged narration. Use whenever the user mentions ElevenLabs, 11labs, eleven_v4/v3, audio tags or TTS, even without naming ElevenLabs. Also for ElevenLabs music or sound effects (music_v2_5, SFX), a cast of voices with one-word lines that repeat or sigh, or a key failing with missing_permissions or paid_plan_required.
+description: Use when generating speech, voiceover, narration or any spoken audio with ElevenLabs in any language (Hebrew, English, mixed), including the everyday ask "make me an MP3 explaining X" - an audio briefing of a plan, thread, meeting or open decisions for someone to listen to. Also for audio-tag scripts, eleven_v4 settings, batches of clips, cloned or library voices, one file joined from several clips, or word timings for subtitles and synced animation. Use when output reads tags aloud, sounds monotone or over-acted, drifts between clips, mispronounces a name, returns 429s, when ffmpeg hangs joining clips, or subtitles drift after tagged narration. Use whenever the user mentions ElevenLabs, 11labs, eleven_v4/v3, audio tags or TTS, even without naming ElevenLabs. Also for changing the voice of a sung or rapped take, ElevenLabs music or sound effects (music_v2_5, SFX), a cast of voices with one-word lines that repeat or sigh, or a key failing with missing_permissions or paid_plan_required.
 ---
 
 # ElevenLabs TTS (Eleven v4)
@@ -177,6 +177,15 @@ Character work (one voice per character, many short lines) breaks things narrati
 - **A swallowed word mid-sentence** shows up as a weak window in `level_clips.py raw/ --report`. Regenerate that line with a firmer tag (`[clear, confident]`), compare the takes by the report, then let the human pick.
 - **Pace**: `atempo=1.1` on the whole set (pitch kept) tightened comedy timing. Force-align after the tempo change, never before it.
 - **Crowd shouts**: record the line in 6-10 voices and mix them 0-160 ms apart (recipe in the reference).
+
+## Give a recorded verse another voice
+
+To put someone's voice on singing, rap or any recorded performance, use the voice changer, not TTS: it keeps the timing. It also garbles a few words, different ones in every take, so make several and keep the best take of each line:
+```bash
+python3 <this-skill-dir>/scripts/change_voice.py VOICE_ID verse.wav lines.json out.wav --language-code he
+# lines.json: [{"text": "...", "start": 0.0, "end": 2.6}, ...]   seconds inside verse.wav
+```
+`verse.wav` is one performer's vocals without the music (stem separation first). The script prints how many words of each line came through in every take and in the original, builds `out.wav` from the best ones at the original's loudness, and names the lines that are still weak. On one rapped Hebrew verse no single take had every line right, and three takes together did. Scribe checks words, not accent: a native speaker compares a line of the result with the original. Putting the verse back into a song: producing-story-videos, `references/music-video.md`.
 
 ## Pronunciation, names and A/B tests
 

@@ -30,7 +30,9 @@ One-off scripts rediscover each of these. This skill holds the workflow, the app
   - a review sheet per shot, and a chat-app delivery encode
 - **References**: script writing, the config schema, a QA checklist, troubleshooting.
 - **Templates**: a script, a character bible, and a complete small example episode.
-- **Helpers** (`scripts/`): review sheets for a batch of clips, lip-sync face points found by Gemini, and a long take cut into consecutive subtitled lines.
+- **Helpers** (`scripts/`): review sheets for a batch of clips, lip-sync face points found by Gemini, a long take cut into consecutive subtitled lines, and sung lines cut out of a vocals track.
+- **Music videos** (`references/music-video.md`): a finished song as the soundtrack, untouched, with cuts on its beat, lyrics on screen, lip-synced singers and a designed title.
+- **Directing** (`references/directing.md`): a plan with an angle, a camera move and an acting beat for every shot, and which moves the clip model follows.
 - **Image models**: GPT Image by default, or Nano Banana 3 with one setting (`images.provider`). Real photos can be panels as they are.
 
 ## Install

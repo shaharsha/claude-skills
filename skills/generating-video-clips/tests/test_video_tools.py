@@ -475,3 +475,25 @@ def test_lipsync_eleven_leaves_face_points_to_fal(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(sys, "argv", ["l", "--jobs", str(jobs)])
     LE.main()
     assert "left for lipsync_fal.py" in capsys.readouterr().out
+
+
+def test_lipsync_eleven_waits_for_a_free_job_slot(tmp_path):
+    v, a = tmp_path / "v.mp4", tmp_path / "a.wav"; v.write_bytes(b"v"); a.write_bytes(b"a")
+    ok, busy, slept = eleven_opener(["completed"]), [1, 1, 1, 1, 1, 1], []
+
+    def opener(req, timeout=0):
+        if req.get_method() == "POST" and busy:
+            busy.pop()
+            raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, io.BytesIO(b'{"detail":{"code":"concurrent_limit_exceeded"}}'))
+        return ok(req, timeout)
+    assert LE.run(str(v), str(a), str(tmp_path / "o.mp4"), "k", opener=opener, sleep=slept.append) == "OK"
+    assert len(slept) >= 6
+
+
+def test_lipsync_eleven_does_not_wait_on_other_errors(tmp_path):
+    v, a = tmp_path / "v.mp4", tmp_path / "a.wav"; v.write_bytes(b"v"); a.write_bytes(b"a")
+
+    def opener(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b'{"detail":{"code":"missing_permissions"}}'))
+    msg = LE.run(str(v), str(a), str(tmp_path / "o.mp4"), "k", opener=opener, sleep=lambda s: pytest.fail("must not wait"))
+    assert msg.startswith("HTTP 401")

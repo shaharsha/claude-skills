@@ -27,6 +27,8 @@ episode.py PROJECT chars final maya ido  # promote approved cards (Sunburst max)
 
 ## 4. Panels
 
+First fill the shot plan in `directing.md`: the still decides the angle, and no motion prompt can change it later.
+
 ```bash
 episode.py PROJECT panels draft          # 2+ characters: Sunburst high, otherwise Flare
 episode.py PROJECT panels final p01 p02  # promote the approved ones
@@ -110,15 +112,17 @@ python3 <this-skill-dir>/scripts/lipsync_points.py PROJECT   # Gemini boxes each
 # pick a pixel on the speaker's face, confirm it with
 #   python3 <generating-video-clips>/scripts/take_sheet.py point video/lipsync/parts/S05_0.mp4 check.jpg --frame <mid> --xy 410,560
 # and set it by hand: "lipsync": {"faces": {"S05|0": [410, 560]}}
-episode.py PROJECT lipsync run           # prints the cost, runs Sync 3 on fal for every part with a point, joins
+episode.py PROJECT lipsync run           # prints the cost, runs Eleven Lipsync (one_face shots) and Sync 3 (parts with a point), joins
 ```
+List every shot with exactly one visible face in `lipsync.one_face`: it needs no point, costs less than half, and the human preferred it on a realistic face. A painting, a mirror or a sharp face in the crowd counts as a second face.
+
 Mark a line `skip` when its speaker is seen from behind, off screen, faceless, too small, or it's a crowd. A shout that is only a scream needs no lip-sync either: the open mouth already fits. The joined shots land in `video/lipsync/final/` and the build prefers them.
 
 When a part fails (generating-video-clips `references/lipsync.md` lists the errors), the others still join. Fix the failed parts and run `lipsync run` again: it only syncs what is missing.
 
 **After a review change to a lip-synced shot** (a new take, `clip_off` or `clip_speed`, a line retake), redo it: `lipsync prep S05` then `lipsync run S05`. Each joined shot keeps a record of what it was made from, so until you do, the build uses the raw clip and prints `S05 lip-sync is stale`; `prep` moves the old synced parts to `video/lipsync/out/_old/` and `run` re-syncs and prices them. A changed face point is re-synced by `run` alone.
 - **Gate:** spot-check frames of each synced shot.
-- **Cost:** about $0.13 per second of dialogue shot; 70-150 s per part, 6 in parallel.
+- **Cost:** about $0.055 per second for `one_face` shots (~35 s per part, 2 at a time) and $0.13 for the rest (70-150 s per part, 6 in parallel).
 
 ## 11. Edit and deliver
 

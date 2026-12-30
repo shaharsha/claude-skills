@@ -71,8 +71,24 @@ def audio_graph(ep, shots, total, nomusic=False, length_of=adur):
     return inputs, ";".join(parts), warnings
 
 
+def soundtrack(ep, shots, total, build_dir):
+    """A finished song is the master: same samples, only padded or cut to the video's length. No ducking, no loudnorm."""
+    src, out = os.path.join(ep.root, os.path.expanduser(ep.data["soundtrack"])), os.path.join(build_dir, "audio.wav")
+    have = adur(src)
+    if abs(have - total) > .1:
+        print(f"WARNING: the soundtrack is {have:.1f}s and the shots are {total:.1f}s: "
+              f"{'its end is cut off' if have > total else 'the video ends in silence'}")
+    if ep.data.get("music_cues") or any(s.get("sfx") for s in shots):
+        print("WARNING: with a soundtrack, music_cues and sfx are not mixed in: put them in the song file")
+    subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-map", "0:a:0", "-af",
+                    f"apad=whole_dur={total:.6f}", "-t", f"{total:.6f}", out], check=True)
+    return out
+
+
 def mix(ep, shots, total, build_dir, nomusic=False):
     os.makedirs(build_dir, exist_ok=True)
+    if ep.data.get("soundtrack") and not nomusic:
+        return soundtrack(ep, shots, total, build_dir)
     inputs, fc, warnings = audio_graph(ep, shots, total, nomusic)
     for w in warnings:
         print("WARNING:", w)
@@ -89,7 +105,7 @@ def mix(ep, shots, total, build_dir, nomusic=False):
 def mux(video, wav, out):
     tmp = out + ".part.mp4"
     subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", tmp], check=True)
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", tmp], check=True)
     os.replace(tmp, out)
 
 
@@ -112,6 +128,6 @@ def deliver(src, out):
     """H.264/AAC at a size chat apps accept without re-compressing it much (~75 MB for 3.5 min at 1080x1920)."""
     tmp = out + ".part.mp4"
     subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-c:v", "libx264", "-preset", "slow",
-                    "-crf", "24", "-maxrate", "3.5M", "-bufsize", "7M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                    "-crf", "24", "-maxrate", "3.5M", "-bufsize", "7M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                     "-movflags", "+faststart", tmp], check=True)
     os.replace(tmp, out)

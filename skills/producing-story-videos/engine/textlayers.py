@@ -1,7 +1,7 @@
 """Text that shapes correctly in any direction (Pillow + RAQM), the overlay styles of episode.json,
 speaker subtitles, and the chat-poll card."""
-import re
-from PIL import Image, ImageDraw, ImageFont, features
+import os, re
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
 DIRECTION, LANGUAGE = "ltr", "en"
 _fonts = {}
@@ -40,6 +40,13 @@ def strip_tags(t):
     return re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]", "", t)).strip()
 
 
+def direction_of(s):
+    """The project's direction, except for a Latin-only line in a right-to-left video: there it would move "Go!" to "!Go"."""
+    if DIRECTION == "rtl" and re.search(r"[A-Za-z]", s) and not re.search(r"[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]", s):
+        return "ltr"
+    return DIRECTION
+
+
 def tlen(f, s):
     return f.getlength(s, direction=DIRECTION, language=LANGUAGE)
 
@@ -65,7 +72,7 @@ def text_layer(lines, f, fill=(255, 255, 255), stroke=0, sfill=(0, 0, 0), spacin
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     for i, l in enumerate(lines):
-        d.text((w // 2, pad + i * lh + lh // 2), l, font=f, fill=fill, anchor="mm", direction=DIRECTION, language=LANGUAGE,
+        d.text((w // 2, pad + i * lh + lh // 2), l, font=f, fill=fill, anchor="mm", direction=direction_of(l), language=LANGUAGE,
                stroke_width=stroke, stroke_fill=sfill)
     return im
 
@@ -103,6 +110,22 @@ def render_style(ep, st, text, color=None):
     """(RGBA layer, (x, y) top-left on the output frame, anim) for one overlay."""
     W, H = ep.W, ep.H
     kind = st.get("kind", "text")
+    if kind == "image":  # a designed title or logo: a transparent PNG
+        im = Image.open(os.path.join(ep.root, os.path.expanduser(st["image"]))).convert("RGBA")
+        im = im.crop(im.getbbox())
+        w = st.get("width", int(W * .85))
+        im = im.resize((w, max(1, round(im.height * w / im.width))), Image.LANCZOS)
+        if st.get("shadow", True):
+            r = max(4, w // 60)
+            big = Image.new("RGBA", (im.width + 6 * r, im.height + 6 * r), (0, 0, 0, 0))
+            sh = Image.new("RGBA", big.size, (0, 0, 0, 0))
+            sh.paste((0, 0, 0, 190), (3 * r, 4 * r), im.getchannel("A"))
+            big = Image.alpha_composite(sh.filter(ImageFilter.GaussianBlur(r)), big)
+            big.alpha_composite(im, (3 * r, 3 * r))
+            im = big
+        cx, cy = st.get("center", [.5, .3])
+        cy = st.get("y_center", cy * H)
+        return im, (int(cx * W) - im.width // 2, int(cy) - im.height // 2), st.get("anim", "slam")
     if kind == "band":
         return band(ep, st, text[0], text[1], color), (-100, st.get("y_top", H - 520)), st.get("anim", "slide")
     if kind == "stack":

@@ -16,7 +16,7 @@ Check every item. A failed item is fixed, rebuilt in the same batch as the other
 - [ ] Lip-synced shots: 3 frames each, the speaking mouth is the right one.
 
 **Sound**
-- [ ] Loudness is sane: `ffmpeg -i build/<output>.mp4 -af ebur128 -f null - 2>&1 | grep "I:"` reports about -15 LUFS.
+- [ ] Loudness is sane: `ffmpeg -i build/<output>.mp4 -af ebur128 -f null - 2>&1 | grep "I:"` reports about -15 LUFS. With a `soundtrack` it equals the song file's own number instead.
 - [ ] Music covers every scene it should, including the last card before it ends.
 - [ ] The human has listened to the whole episode, and you sent them a list of the spots to check, with timestamps (names, one-word lines, words under music).
 

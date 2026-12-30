@@ -49,8 +49,10 @@ def test_ltr_project_keeps_punctuation_order():
     ref = Image.new("RGBA", got.size, (0, 0, 0, 0))
     ImageDraw.Draw(ref).text((got.width // 2, int(f.size * 1.15) // 2), "Hello!", font=f, fill=(255, 255, 255), anchor="mm")
     assert np.array_equal(np.asarray(got), np.asarray(ref))
+    ltr = np.asarray(TL.text_layer(["11!"], f, pad=0))
     TL.configure(Ep("rtl", "he"))
-    assert not np.array_equal(np.asarray(TL.text_layer(["Hello!"], f, pad=0)), np.asarray(got))
+    assert np.array_equal(np.asarray(TL.text_layer(["Hello!"], f, pad=0)), np.asarray(got))   # a Latin-only line stays readable
+    assert not np.array_equal(np.asarray(TL.text_layer(["11!"], f, pad=0)), ltr)              # anything else follows the project
 
 
 def test_strip_tags():
