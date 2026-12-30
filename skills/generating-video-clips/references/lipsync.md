@@ -26,7 +26,7 @@ Lip-sync models offered in ElevenLabs Flows (credits per second of output, 2026-
 
 ### Same clip, same Hebrew line, five models (2026-12)
 
-One drawn face, 6 s, judged by the agent on mouth crops at 12 frames a second (no human verdict yet), so treat the order as a starting point:
+One drawn face, 6 s, judged by the agent on mouth crops at 12 frames a second, so treat the order as a starting point for drawn faces:
 
 | Model | $/s | Time | What the mouth crops showed |
 |---|---|---|---|
@@ -36,7 +36,7 @@ One drawn face, 6 s, judged by the agent on mouth crops at 12 frames a second (n
 | Descript 2.5 | 0.08 | 32 s | good shapes, some closures a frame or two late |
 | HeyGen Avatar 6 | 0.10 | 83 s | good mouth, but it performs the line again: the head pose and gestures no longer match the source clip |
 
-On a photoreal clip of the same length and line, Eleven Lipsync and Sync 3 both closed and rounded the lips in the right places and kept the beard intact.
+On a photoreal clip of the same length and line, Eleven Lipsync and Sync 3 both closed and rounded the lips in the right places and kept the beard intact. The human watched the two and preferred Eleven Lipsync.
 
 HeyGen Avatar 6 is therefore not a lip-sync step. It is an option when the clip's own motion doesn't matter.
 
