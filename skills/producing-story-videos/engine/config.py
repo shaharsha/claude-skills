@@ -135,6 +135,9 @@ class Episode:
             for l, w in who.items():
                 if w not in self.speakers:
                     errs.append(f"{sid}: line {l} speaker {w!r} is neither a character nor a speaker")
+            for lid in lids:
+                if self.lines.get(lid, {}).get("at") and s.get("dur") is None:
+                    errs.append(f"{sid}: line {lid} has 'at' (a song time), so the shot needs a fixed dur")
             for field, ref in time_refs(s):
                 if ref is None or isinstance(ref, (int, float)):
                     continue
@@ -143,6 +146,14 @@ class Episode:
                     errs.append(f"{sid}: {field} {ref!r} is not a time: seconds, S<line> or E<line> (e.g. 'E02-1+0.3')")
                 elif m.group(2) not in lids:
                     errs.append(f"{sid}: {field} {ref!r} names line {m.group(2)}, which is not in this shot")
+        for l in self.lines.values():
+            at = l.get("at")
+            if at is None:
+                continue
+            if not self.data.get("soundtrack"):
+                errs.append(f"line {l['id']} has 'at' (a song time), but there is no soundtrack")
+            if not (isinstance(at, list) and len(at) == 2 and at[0] < at[1]):
+                errs.append(f"line {l['id']}: 'at' must be [start, end] in seconds of the song")
         for cue in self.data.get("music_cues", []):
             for sid in cue[1:3]:
                 if sid not in ids:

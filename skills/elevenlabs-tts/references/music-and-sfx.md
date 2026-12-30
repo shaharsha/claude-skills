@@ -46,6 +46,14 @@ Examples (each ends "No vocals."):
 | Mystery underscore | light comic mystery bed, plucked cello, tiptoeing clarinet, soft shaker, curious, even medium tempo, loopable | 60 s, reused |
 | Closing sting | short closing flourish, trumpets and timpani, lands on a bright final chord | 6 s |
 
+## A whole song with your own lyrics
+
+ElevenLabs music is for cues here. For a song with written lyrics, two others were tried in 2026-12:
+- **Suno (v6.1)**, by hand in its app; the human chose it for a finished Hebrew rap. Give them three blocks to paste: title, style (genre, tempo, instruments, and each voice described by its delivery, no artist names), and lyrics with `[Verse 1: ...]` tags. Add niqqud to Hebrew lyrics. Ask for 3-4 takes and let them pick.
+- **Google Lyria 4** (`lyria-4`, Interactions API with an AI Studio key, $0.10 a request, about 30 s, 45 s to 5 min): good for hearing a song idea in several styles for under a dollar. It sang custom Hebrew lyrics in order in all nine tries, though Google names no Hebrew support. It ignored "short intro" once (18 s) and finished words that were meant to be cut off. Put the lyrics under `Lyrics:`, and say "the singing starts within 2 seconds".
+
+Making the video for it: producing-story-videos, `references/music-video.md`.
+
 ## Planning cues against the edit
 
 - **One cue per scene block** (title, investigation, flashback, party, ending), not one long track.

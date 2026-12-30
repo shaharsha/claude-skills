@@ -103,7 +103,7 @@ def voice_of(ep, lid, who):
 def line_jobs(ep, only=None):
     groups, jobs = ep.data.get("groups", {}), []
     for l in ep.data.get("lines", []):
-        if (only and l["id"] not in only) or l.get("split_from"):  # a part is cut from its source's take, never voiced
+        if (only and l["id"] not in only) or l.get("split_from") or l.get("at"):  # cut from a take or from the song, never voiced
             continue
         text = pron(ep, l["text"])
         if l["id"] in groups:  # a crowd line: one take per voice, mixed later
@@ -318,7 +318,7 @@ def run_lines(ep, only=None, workers=4):
             if err:
                 failed.add(clip.split("__")[0])  # a crowd line fails with any of its voices
     ids = [l["id"] for l in ep.data["lines"]
-           if (not only or l["id"] in only) and l["id"] not in failed and not l.get("split_from")]
+           if (not only or l["id"] in only) and l["id"] not in failed and not l.get("split_from") and not l.get("at")]
     for lid in ids:
         if lid in groups:  # crowd: stagger the voices 0-160 ms apart
             parts = [os.path.join(raw, "parts", f"{lid}__{k}.mp3") for k in groups[lid]]

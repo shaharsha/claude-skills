@@ -24,6 +24,7 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 | `panel_size` | string | `"1152x2048"` | panel image size |
 | `panels` | object | `{}` | panel id to its characters and scene |
 | `animate` | object | `{}` | image-to-video jobs |
+| `soundtrack` | string | - | a finished song that replaces the mix and is not processed; shots need `dur` (`music-video.md`) |
 | `music`, `sfx` | object | `{}` | cue or effect name to `{prompt, seconds}` |
 | `music_cues` | list | `[]` | `[cue, from shot, to shot (inclusive), volume, offset into the cue]` |
 | `styles` | object | `{}` | overlay styles, by key |
@@ -70,6 +71,8 @@ One file holds the whole project. `engine/config.py` loads it, fills in defaults
 - `trim: true` cuts the clip to its aligned words after generation; `level: true` levels it to `voice.level_target`. Use both for one-word lines.
 - `voice_fx`: an effect applied when `lines` makes the line, after trim and before level: `"thought"` (a soft double echo for an inner voice) or `"phone"` (telephone band, for a voice heard on a call). The take without the effect is copied to `<lines>/_dry/` for reference; changing or removing the effect means running `lines <id>` again, which makes a new take. Leave lip-sync off for a thought: no mouth moves.
 - A long speech reads best as several short subtitles. Generate it as one line, add its parts as separate lines with `"split_from": "<source id>"` whose texts joined are the take's words, and run `scripts/split_line.py PROJECT <source id> <part ids...>`: it cuts the take at the quiet points between the parts. Put the part ids in the shot. `lines` never voices a line with `split_from`; after a new take of the source, run `split_line.py` again.
+
+- `at`: `[start, end]` in seconds of the `soundtrack`, for a sung line. It is never voiced, sits at that time whatever its shot's `pre` says, and its shot needs a `dur`. `scripts/song_lines.py PROJECT vocals.wav` cuts these lines out of a vocals track for lip-sync.
 
 `groups`: `{"19-7": ["maya", "ido", "noa"]}` makes line 19-7 a crowd: one take per listed voice, mixed 0-160 ms apart.
 
@@ -122,6 +125,7 @@ When `video/omni/<clip>.mp4` exists the shot uses it, and when `video/lipsync/fi
 | `text` (default) | `font`, `size`, `fill` (`#RRGGBB` or `#RRGGBBAA`), `stroke`, `stroke_fill`, `spacing` (1.15), `pad` (30), `wrap` (px), `pill` (`#RRGGBBAA` background), `pill_pad` ([34, 18]), `radius` (26), `rotate` (degrees), placement by `center` ([fx, fy] of the frame), or `x` ("center" or px) plus `y_center` or `y_top`, and `anim` (`pop`, `fade`, `slide`, `write`, `none`) |
 | `band` | a character card's name band: `name_font`, `name_size` (130), `stat_font`, `stat_size` (54), `stat_fill`, `y_top`, `anim` (`slide`). The overlay `text` is `[name, stat]` and `color` is the character's color |
 | `stack` | lines of different fonts stacked: `canvas` [w, h], `pos` [x, y], `anim`, and `items` (`font`, `size`, `fill`, `stroke`, `stroke_fill`, `pad`, then `y` for the first and `gap` after the previous). The overlay `text` is one string per item |
+| `image` | a transparent PNG, such as a designed title: `image` (path in the project), `width` (px), `center` ([fx, fy]) or `y_center`, `shadow` (true), `anim` (`slam` by default: drops in from close to the lens and shakes out; or `fade`, `pop`). The overlay needs no `text` |
 | `poll` | a chat-app poll card: `title`, `subtitle`, `options` [[label, votes]], `total`, `fill_seconds` (3.2), `y_top` (140) |
 
 `episode.py PROJECT check` warns when an overlay's text is wider than the frame.
@@ -135,6 +139,8 @@ Every font key a used style or the subtitles name must be in `fonts` (`check` bl
 `collage`: `{"rows": [{"keys": ["maya", "ido"], "h": 980, "y": 900, "dx": 0}], "mirror": [], "gradient_top": [255, 150, 70], "gradient_bottom": [185, 110, 180], "card_h": 1536, "scale_clamp": [0.75, 1.25], "margin": 20}`. Rows are drawn back to front. With OpenCV installed, each card is scaled so its face matches the row's median face size, and faces line up. List a character in `mirror` when a raised hand or prop would cover a neighbor.
 
 `tablet`: `{"w": 980, "h": 1500, "blur": 28, "dim": 0.45, "dim_color": [10, 12, 20], "radius": 60, "inset": 28, "screen_radius": 40, "lift": 40}`.
+
+`lipsync.one_face`: `["S07"]` lists shots where exactly one face is visible. Their parts go to Eleven Lipsync and need no face point; every other part goes to Sync 3 and needs one.
 
 `lipsync`: `{"shots": ["S05"], "skip": [["S05", "05-3"]], "faces": {"S05|0": [400, 520]}, "look": {"S05|maya": "the woman on the LEFT"}}`. Face points are pixels in the clip's own size, on the part's middle frame. `scripts/lipsync_points.py` fills `faces` for you (it leaves existing points alone: after a new take or `lipsync prep` of a shot, run it with that shot's id and `--force`); `look` tells it how to describe a speaker (per shot `"<shot>|<speaker>"`, or per speaker), and without it a character's `look` or `outfit` is used.
 

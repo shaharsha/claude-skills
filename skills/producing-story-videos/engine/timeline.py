@@ -38,24 +38,47 @@ def time_refs(shot):
         yield f"sfx {x[0]} time", x[1] if len(x) > 1 else None
 
 
+SPILL = 0.3  # a sung line's tail may run this far past its cut
+
+
+def _sung(shot, lid, at, start):
+    st, en = at[0] - start, at[1] - start
+    if st < -0.045:  # about one frame
+        raise ValueError(f"line {lid} starts {-st:.2f} s before its shot {shot['id']}: move the cut, or split the line")
+    return max(0.0, st), en
+
+
 def build_timeline(ep, durations=None):
     """(shots, total). durations: {line id: seconds} instead of ffprobe (tests)."""
     T, fps = ep.timing, ep.fps
-    t_frames, shots = 0, []
+    song = bool(ep.data.get("soundtrack"))
+    t_frames, exact, shots = 0, 0.0, []
     for s in ep.shots:
         cur, placed, prev_end = s.get("pre", T["default_pre"]) * T["pad_scale"], {}, None
         for spec in s.get("lines", []):
             lid, _, ov = spec.partition("@")
+            if ep.lines[lid].get("at"):  # a sung line: its place is its time in the song
+                placed[lid] = _sung(s, lid, ep.lines[lid]["at"], t_frames / fps)
+                prev_end = placed[lid][1]
+                cur = prev_end + s.get("gap", T["gap"])
+                continue
             d = durations[lid] if durations is not None else adur(ep.line_audio(lid))
             st = (prev_end + float(ov)) if (ov and prev_end is not None) else cur
             placed[lid] = (st, st + d)
             prev_end = st + d
             cur = prev_end + s.get("gap", T["gap"])
         if s.get("dur") is not None:
-            dur = s["dur"] * T["silent_scale"]
+            dur = s["dur"] * (1 if song else T["silent_scale"])
         else:
             dur = max(prev_end + s.get("post", T["default_post"]) * T["pad_scale"], s.get("mindur", 0))
-        nf = max(1, round(dur * fps))
+        exact += dur
+        # over a song, round the running total: rounding each shot alone drifts off the beat, up to half a frame per cut
+        nf = max(1, round(exact * fps) - t_frames if song else round(dur * fps))
+        for lid, (st, en) in list(placed.items()):
+            if ep.lines[lid].get("at") and en > nf / fps:
+                if en - nf / fps > SPILL:
+                    raise ValueError(f"line {lid} ends {en - nf / fps:.2f} s after its shot {s['id']}: move the cut, or split the line")
+                placed[lid] = (st, nf / fps)
         shots.append(dict(s, start=t_frames / fps, nframes=nf, dur=nf / fps, placed=placed))
         t_frames += nf
     return shots, t_frames / fps

@@ -21,6 +21,10 @@ Every row below happened in a real animated episode (Gemini Omni Flash 1.1, 2026
 | Legs or a body lying still jump between positions | a figure meant to lie still shifts its limbs between frames | "lies completely still, arms and legs where the first frame put them; only the smoke moves"; drop "twitches" and other small motions |
 | A face loses its beard or changes when the camera turns | the camera swings to a front view mid-clip and draws a new face | "the camera stays at the same angle as the first frame, no turn to a front view; he keeps his beard" |
 | A stamp or pen leaves writing in a foreign script | a mark full of made-up characters appears on paper | "the stamp leaves no mark, no ink and no writing"; put any real text in the edit |
+| Someone walking away seems to come closer | they get bigger from column to column, still with their back to us | the camera overtakes them: "a locked camera on a tripod; with each step she is farther off and smaller", with a still where the back is lit and large |
+| A lamp or sign doubles when it is asked to swing | a second one hangs beside the first | keep it still and move the light: "exactly one lamp, which doesn't swing; only its light slowly dims and brightens" |
+| "Glows brighter" turns into flames or sparks | fire or lightning around the glowing thing | name what kind of light and ban the rest: "the strip of light gets brighter, like a dimmer; no fire, no sparks, no smoke" |
+| Someone who left the frame comes back | a head or hand reappears at the edge they left by | "she is completely gone and nobody comes back; only the empty doorway stays" |
 
 ## Worked example: a stormy lighthouse shot
 

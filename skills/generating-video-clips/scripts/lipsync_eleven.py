@@ -8,9 +8,10 @@
 For parts with ONE visible face: the API has no speaker point, so a job with a "face" is left alone here. For a
 jobs file with both kinds, run this first and lipsync_fal.py second: each skips what the other made. The audio must not be longer than the video. The key needs the lip-sync read and write
 permissions. Without ELEVENLABS_API_KEY the first line of ~/.config/elevenlabs/api_key is used.
-Existing outputs are skipped (--force to redo); a failure leaves no file.
+Existing outputs are skipped (--force to redo); a failure leaves no file. An account runs 2 jobs at a time: a third gets
+HTTP 429 `concurrent_limit_exceeded`, creates nothing, and is retried here until a slot is free.
 """
-import argparse, json, mimetypes, os, sys, time, urllib.request, uuid
+import argparse, json, mimetypes, os, sys, time, urllib.error, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,14 +43,28 @@ def multipart(files, fields):
     return f"multipart/form-data; boundary={b}", out + f"--{b}--\r\n".encode()
 
 
+def _when_free(submit, sleep, max_wait, pause=15):
+    """Submit; while the account's job slots are taken (HTTP 429, nothing created or billed), wait and try again."""
+    waited = 0
+    while True:
+        try:
+            return submit()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or waited >= max_wait:
+                raise
+        sleep(pause)
+        waited += pause
+
+
 def run(video, audio, out, key, opener=urllib.request.urlopen, sleep=time.sleep, poll=5, max_wait=1800):
     def call(req, timeout):
         with opener(req, timeout=timeout) as r:
             return json.loads(r.read())
     try:
         ctype, body = multipart({"video_file": video, "audio_file": audio}, {"model_id": MODEL})
-        job = call(urllib.request.Request(API, data=body, method="POST",
-                                          headers={"xi-api-key": key, "Content-Type": ctype}), 600)
+        job = _when_free(lambda: call(urllib.request.Request(API, data=body, method="POST",
+                                                             headers={"xi-api-key": key, "Content-Type": ctype}), 600),
+                         sleep, max_wait)
     except Exception as e:  # no job was created
         return _why(e)
     where = f"(lipsync_id {job.get('lipsync_id')})"

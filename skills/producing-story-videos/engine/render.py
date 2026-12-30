@@ -73,6 +73,13 @@ def speed_lines(ep, center):
     return g
 
 
+def on_frame(layer, pos, W, H):
+    """The part of a layer that is inside the frame (a layer bigger than the frame can't be composited)."""
+    x, y = int(pos[0]), int(pos[1])
+    box = (max(0, -x), max(0, -y), min(layer.width, W - x), min(layer.height, H - y))
+    return layer.crop(box), (max(0, x), max(0, y))
+
+
 def render_shot(args):
     ep, shot, build_dir, lipsync = args
     TL.configure(ep)
@@ -180,6 +187,15 @@ def render_shot(args):
                 layer = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.BICUBIC)
                 pos = (pos[0] + (im.width - layer.width) // 2, pos[1] + (im.height - layer.height) // 2)
                 a = s
+            elif anim == "slam":  # drops in from close to the lens, hits, and shakes out
+                k = min(1, age / .21)
+                sc = 1 + 1.3 * (1 - k) ** 2 + .012 * max(0, age - .21)
+                layer = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.BICUBIC)
+                amp = 16 * math.exp(-9 * (age - .21)) if k >= 1 else 0
+                pos = (pos[0] + (im.width - layer.width) // 2 + rnd.uniform(-1, 1) * amp,
+                       pos[1] + (im.height - layer.height) // 2 + rnd.uniform(-1, 1) * amp)
+                layer, pos = on_frame(layer, pos, W, H)
+                a = min(1, age / .12)
             elif anim == "slide":
                 k = ease(min(1, age / .12))
                 pos = (int(pos[0] + (1 - k) * 600), pos[1])
@@ -227,6 +243,8 @@ def shot_inputs(ep, shot):
         files += [ep.path("characters", f"{k}.png") for r in ep.data.get("collage", {}).get("rows", []) for k in r["keys"]]
     elif img != "black":
         files.append(ep.panel(img))
+    files += [os.path.join(ep.root, os.path.expanduser(ep.styles[o["style"]]["image"])) for o in shot.get("overlays", [])
+              if ep.styles[o["style"]].get("kind") == "image"]
     files += [ep.path("clips", f"{shot.get('clip', shot['id'])}.mp4"), ep.path("lipsync", "final", f"{shot['id']}.mp4")]
     return files
 
